@@ -1,5 +1,5 @@
 // Frame pipeline: planar mirror -> HDR scene (MSAA) + ambient occlusion -> bloom -> grade.
-import * as T from 'three';import {G} from './gfx.js';import {PROBE} from './car.js';import {lodUpdate} from './detail.js';import {N8AOPass} from 'n8ao';import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import * as T from 'three';import {G} from './gfx.js';import {LOW} from './lod.js';import {PROBE} from './car.js';import {lodUpdate,lodIndirect} from './detail.js';import {N8AOPass} from 'n8ao';import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 export class Renderer{
   constructor(){const r=this.r=new T.WebGLRenderer({antialias:false,powerPreference:'high-performance',stencil:false});r.shadowMap.enabled=true;r.shadowMap.type=T.PCFShadowMap;r.toneMapping=T.NoToneMapping;r.outputColorSpace=T.LinearSRGBColorSpace;r.info.autoReset=false;this.q=2;this.cam=new T.PerspectiveCamera(60,1,.12,9000);this.mc=new T.PerspectiveCamera();
     this.final={uniforms:{tDiffuse:{value:null},exposure:{value:1},speed:{value:0},time:{value:0},night:{value:0},warm:{value:0}},vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:`varying vec2 v;uniform sampler2D tDiffuse;uniform float exposure,speed,time,night,warm;
@@ -28,5 +28,5 @@ export class Renderer{
       // snap to texels to stop shimmer
       const m=new T.Matrix4().lookAt(W.sun.position,c,new T.Vector3(0,1,0)),i=m.clone().invert(),q=c.clone().applyMatrix4(i);const dx=Math.round(q.x/tx)*tx-q.x,dy=Math.round(q.y/tx)*tx-q.y;const o=new T.Vector3(dx,dy,0).applyMatrix4(m);W.sun.position.add(o);W.sun.target.position.add(o)}
     if(W.pl){const p=focus;const l=[...W.lamps].sort((a,b)=>a.p.distanceToSquared(p)-b.p.distanceToSquared(p));W.pl.forEach((q,i)=>q.position.copy(l[i].p))}
-    this.probe(focus,(W.cars||[]).map(c=>c.group));if(this.mir&&this.cam.position.y>0)this.mirror();this.composer.render()}
+    LOW.k=this.q>1?1:.6;lodIndirect(W,true);if(this.pn<1||(this.tick=!this.tick))this.probe(focus,(W.cars||[]).map(c=>c.group));if(this.mir&&this.cam.position.y>0)this.mirror();lodIndirect(W,false);this.composer.render()}
 }

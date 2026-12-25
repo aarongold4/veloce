@@ -1,7 +1,7 @@
 // Car loading, the single-draw car material, and wheel assembly.
 import * as T from 'three';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
-import {FINISH,liveryTexture} from './paint.js';import {patch} from './gfx.js';
+import {FINISH,liveryTexture} from './paint.js';import {patch} from './gfx.js';import {addLow,useLow,lodReady} from './lod.js';
 
 export const CARS=[
   {id:'hyper',name:'Hyperconcept',tag:'Mid-engine hypercar',hp:1020,mass:1340,top:372,grip:1.16,drive:'AWD',eng:'v10',idle:1100,red:9000,def:{color:'#0b5cff',finish:'pearl',livery:'none',accent:'#ff5a1f',rim:'#15171a',cal:'#ff5a1f'}},
@@ -15,7 +15,7 @@ export const CARS=[
 const cache=new Map();
 export function loadCarData(id,lod){
   const k=id+lod;if(!cache.has(k))cache.set(k,(async()=>{
-    await MeshoptDecoder.ready;
+    await Promise.all([MeshoptDecoder.ready,lodReady]);
     const b=await(await fetch(`a/cars/${k}.bin?v=${__V__}`)).arrayBuffer();const hl=new DataView(b).getUint32(0,true);
     const h=JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,hl)));const o=4+hl;h.g={};
     for(const m of h.m){const vb=new Uint8Array(m.n*16);MeshoptDecoder.decodeVertexBuffer(vb,m.n,16,new Uint8Array(b,o+m.v[0],m.v[1]));
@@ -24,7 +24,7 @@ export function loadCarData(id,lod){
       // de-quantise positions so bounds, shadows and depth passes need no special casing
       const p=new Float32Array(m.n*3);for(let i=0;i<m.n;i++)for(let j=0;j<3;j++)p[i*3+j]=i16.array[i*8+j]/32767*m.s;
       g.setAttribute('position',new T.BufferAttribute(p,3));g.setAttribute('normal',new T.InterleavedBufferAttribute(i8,3,8,true));g.setAttribute('fin',new T.InterleavedBufferAttribute(u8,2,12,false));
-      g.setIndex(new T.BufferAttribute(new Uint32Array(ib.buffer),1));g.computeBoundingSphere();h.g[m.k]=g}
+      g.setIndex(new T.BufferAttribute(new Uint32Array(ib.buffer),1));g.computeBoundingSphere();if(m.i>9000)addLow(g,Math.min(.5,(m.k==='body'?36000:9000)/m.i),.03);h.g[m.k]=g}
     return h})());
   return cache.get(k)}
 
@@ -99,7 +99,9 @@ export function applySpec(mats,spec,data){
 }
 export async function makeCar(id,spec,lod=0){
   const d=await loadCarData(id,lod);const g=new T.Group();const mat=patch(carMaterial(lod),{key:'w'}),glass=glassProbe(glassMaterial());
-  const body=new T.Group();g.add(body);const mk=(geo,m)=>{const o=new T.Mesh(geo,m);o.castShadow=true;o.receiveShadow=true;return o};
+  const body=new T.Group();g.add(body);const mk=(geo,m)=>{const o=new T.Mesh(geo,m);o.castShadow=true;o.receiveShadow=true;return useLow(o,38)};
   body.add(mk(d.g.body,mat));const gl=mk(d.g.glass,glass);gl.renderOrder=3;gl.castShadow=true;body.add(gl);
   const wheels=d.wheels.map((w,i)=>{const hub=new T.Group();hub.position.set(w.x,w.y,w.z);const spin=new T.Group();const m=mk(d.g.wheel,mat);if(w.x<0)m.rotation.y=Math.PI;spin.add(m);hub.add(spin);if(d.g.cal){const c=mk(d.g.cal,mat);if(w.x<0)c.rotation.y=Math.PI;hub.add(c)}g.add(hub);return {hub,spin,r:w.r,front:i<2}});
+  if(id==='p911'&&lod===0){const P=d.g.body.attributes.position,F=d.g.body.attributes.fin,rear=-Math.sign(d.wheels[0].z);const b=new T.Box3(),v=new T.Vector3();for(let i=0;i<P.count;i++)if(Math.round(F.getX(i))===17){v.fromBufferAttribute(P,i);if(v.z*rear>1.2)b.expandByPoint(v)}
+    if(!b.isEmpty()){const cv=document.createElement('canvas');cv.width=512;cv.height=112;const x=cv.getContext('2d');x.fillStyle='#e9e9e4';x.fillRect(0,0,512,112);x.strokeStyle='#111';x.lineWidth=6;x.strokeRect(4,4,504,104);x.fillStyle='#1b3fa0';x.fillRect(8,8,40,96);x.fillStyle='#111';x.font='700 84px "Arial Narrow",Arial,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('V EL 0911',278,61);const t=new T.CanvasTexture(cv);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;const q=new T.Mesh(new T.PlaneGeometry((b.max.x-b.min.x)*.98,(b.max.y-b.min.y)*.94),new T.MeshStandardMaterial({map:t,roughness:.5}));q.position.set((b.min.x+b.max.x)/2,(b.min.y+b.max.y)/2,rear*(Math.max(Math.abs(b.min.z),Math.abs(b.max.z))+.006));if(rear<0)q.rotation.y=Math.PI;body.add(q)}}
   const car={id,group:g,body,wheels,mat,glass,data:d,spec,setSpec(s){car.spec=s;applySpec([mat],s,d)}};car.setSpec(spec);return car}
