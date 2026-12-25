@@ -56,8 +56,10 @@ const v3=new T.Vector3();const ENG={hyper:-1,falco:-1,p911:-1,strale:-1,concept:
 // Uneven tarmac, in metres, felt by each axle.
 const rough=(x,z)=>.0042*Math.sin(x*1.31+z*.93)+.0034*Math.sin(x*-2.17+z*2.71)+.0024*Math.sin(x*4.3+z*3.9)+.0016*Math.sin(x*7.9-z*8.7);
 function place(c,o,dt){const g=c.group,tr=W.track,si=Math.sin(o.yaw),co=Math.cos(o.yaw);
-  // both axles stand on the road surface; tyres press slightly into it
-  const s=o.pr?o.pr.s:o.s,a=tr.at(s),fw=si*a.tx+co*a.tz,yf=tr.at(s+1.35*fw).y,yr=tr.at(s-1.35*fw).y;g.position.set(o.x,(yf+yr)/2+.0125,o.z);g.rotation.set(-Math.atan((yf-yr)/2.7),o.yaw,0,'YXZ');
+  // each tyre finds the road under it: the car takes the best-fit plane, the suspension takes up the twist
+  const i0=o.pr?o.pr.i:tr.nearest(o.x,o.z,c.ri??-1);c.ri=i0;const H=[];let mh=0;for(const w of c.wheels){const p=w.hub.position,y=tr.surface(o.x+co*p.x+si*p.z,o.z-si*p.x+co*p.z,i0);H.push(y);mh+=y/4}
+  const W0=c.wheels,zf=W0[0].hub.position.z,zr=W0[2].hub.position.z,tw=Math.abs(W0[0].hub.position.x)+Math.abs(W0[1].hub.position.x),lf=W0[0].hub.position.x>0?1:-1,pz=((H[0]+H[1])-(H[2]+H[3]))/2/(zf-zr),px=lf*((H[0]+H[2])-(H[1]+H[3]))/2/tw,h0=mh-pz*(zf+zr)/2;
+  g.position.set(o.x,h0+.0125,o.z);g.rotation.set(-Math.atan(pz),o.yaw,Math.atan(px),'YXZ');W0.forEach((w,i)=>{w.y0??=w.hub.position.y;w.hub.position.y=w.y0+H[i]-(h0+px*w.hub.position.x+pz*w.hub.position.z)});
   // sprung body: heave, pitch and roll chase the road through springs and dampers
   const q=c.sus??={h:0,hv:0,p:0,pv:0,r:0,rv:0},sp=Math.abs(o.u),am=Math.min(1,sp/14);if(dt>0){const F=rough(o.x+si*1.35,o.z+co*1.35)*am,B=rough(o.x-si*1.35,o.z-co*1.35)*am,L=rough(o.x+co*.8,o.z-si*.8)*am,Q=rough(o.x-co*.8,o.z+si*.8)*am;const n=Math.max(1,Math.ceil(dt/.008)),h=Math.min(.05,dt)/n;for(let i=0;i<n;i++){q.hv+=(((F+B)*1.1-q.h)*190-q.hv*9)*h;q.h+=q.hv*h;q.pv+=(((B-F)*.55-q.p)*210-q.pv*10)*h;q.p+=q.pv*h;q.rv+=(((L-Q)*.6-q.r)*210-q.rv*10)*h;q.r+=q.rv*h}}
   c.body.rotation.set(o.pitch+q.p,0,o.roll+q.r);c.body.position.y=q.h-.004*Math.min(1,sp/60);c.roll(o.u,W.C.wet?.45:.75);
