@@ -99,7 +99,8 @@ def make(name,sex,age,wt,pz,sleeve,leg,hair,st):
     if leg in('long',):skin&=~bot
     else:skin&=~bot
     
-    for _ in range(3):skin[np.unique(body[skin[body].any(1)])]=True
+    skin|=(X[:,1]>neck[1]-.55)&(np.abs(X[:,0])<.95)&(X[:,1]<neck[1]+1)
+    for _ in range(2):skin[np.unique(body[skin[body].any(1)])]=True
     sk=body[skin[body].any(1)];sk=sk[(X[sk][:,:,1].mean(1)>an)]
     parts.append((X,sk[wHead[sk].mean(1)>.5],0,1000));parts.append((X,sk[(wHead[sk].mean(1)<=.5)],0,620))
     cloth(bot,2,14,.10 if leg!='tight' else .04,430,(lambda Y,N:N*(.16*np.clip((kn+1-Y[:,1])/3,0,1))[:,None]) if leg=='long' else (lambda Y,N:N*(.22*np.clip((hipy-Y[:,1])/3,0,1))[:,None]))
@@ -108,7 +109,9 @@ def make(name,sex,age,wt,pz,sleeve,leg,hair,st):
     cloth(top,1,12,.16,620,lambda Y,N:N*(.10*np.clip((waist-.2-Y[:,1])/1.5,0,1))[:,None])
     ft=fsel(foot);Y=lap(X,ft,34)+0;Y=Y+normals(Y,ft)*.16;gy=X[ft][:,:,1].min();Y[:,1]=np.maximum(Y[:,1],gy-.12);parts.append((Y,ft,3,200))
     hN=normals(X,body);r=np.sin(X[:,0]*9)*np.sin(X[:,2]*8+X[:,1]*7)
-    hl=(wHead>.5)&((X[:,1]>ey+.62-.10*np.abs(X[:,0]))|((X[:,2]<ez-1.05)&(X[:,1]>ey-.55)));ht=fsel(hl);thick=.17 if hair=='short' else .22
+    ax_=np.abs(X[:,0]);back=ez-X[:,2]
+    # hairline: across the forehead, down past the temples to a sideburn, round behind the ear to the nape
+    hl=(wHead>.5)&((X[:,1]>ey+.60-.25*np.clip(ax_-.35,0,1))|((back>.70)&(ax_>.42)&(ax_<.735)&(X[:,1]>ey+.16))|((back>1.5)&(ax_<.70)&(X[:,1]>ey-.62)));ht=fsel(hl);thick=.17 if hair=='short' else .22
     if hair!='bald':Y=lap(X,ht,3,.5)+hN*(thick+.05*r)[:,None];parts.append((Y,ht,4,300))
     if hair=='long':
         t=TR[TG=='helper-hair'];m_=X[t].mean(1);t=t[(X[t][:,:,1].min(1)>neck[1]-1.1)&~((m_[:,2]>ez-.75)&(m_[:,1]<ey+.75))];parts.append((X,t,4,420))
@@ -120,7 +123,13 @@ def make(name,sex,age,wt,pz,sleeve,leg,hair,st):
         parts.append((XX,np.array(tt),7,99,'head'))
     for q in('helper-l-eye','helper-r-eye'):
         t=TR[TG==q];c=X[np.unique(t)].mean(0);d=np.linalg.norm(X[t].mean(1)[:,:2]-c[:2],axis=1);fr=X[t].mean(1)[:,2]>c[2];ir=(d<.075)&fr;t0=t[fr&~ir];parts.append((X,t0,6,40));parts.append((X,t[ir],5,20))
-    # eyebrows and lips as thin dark patches on the face
+    # eyebrows and lips as thin coloured patches on the face
+    def patchf(sel,mt,off,n):
+        m_=X[body].mean(1);t=body[(wHead[body].mean(1)>.5)&sel(np.abs(m_[:,0]),m_[:,1],m_[:,2])]
+        if len(t)>4:parts.append((X+hN*off,t,mt,n))
+    ex=abs(X[np.unique(TR[TG=='helper-l-eye'])].mean(0)[0])
+    mo=[J(SK['bones'][b]['tail'])for b in SK['bones'] if b.startswith('oris')];my=np.mean([m[1] for m in mo]);mz=max(m[2] for m in mo)
+    HC=np.c_[X[:,0],np.where(X[:,1]<ey,(X[:,1]-ey)/(ey-my),X[:,1]-ey)/1.4,(ez-X[:,2])/2.3,(wHead>.35)*(.8 if hair=='bald' else 1.)]
     OUT=[[],[],[],[]];off=0
     A,B=pz
     global WM;W0=WM
@@ -134,10 +143,10 @@ def make(name,sex,age,wt,pz,sleeve,leg,hair,st):
                 if len(pt)>n*1.1:pv,pt=fs.simplify(pv,pt,target_count=n,agg=8)
         else:pv,pt=Yv,t2
         from scipy.spatial import cKDTree
-        ii=cKDTree(Yv).query(pv)[1];bases.append((pv.astype(float),pt,mt,ww[ii]))
+        ii=cKDTree(Yv).query(pv)[1];bases.append((pv.astype(float),pt,mt,ww[ii],(HC[u][ii] if u.max()<len(HC) else np.zeros((len(pv),4)))))
     pv=np.vstack([b[0] for b in bases]);wv=np.vstack([b[3] for b in bases]);tris=[];mts=[];o=0
     for b in bases:tris.append(b[1]+o);mts.append(np.full(len(b[0]),b[2]));o+=len(b[0])
-    tris=np.vstack(tris);mts=np.concatenate(mts);WM=wv
+    tris=np.vstack(tris);mts=np.concatenate(mts);hv_=np.vstack([b[4] for b in bases]);WM=wv
     # pose with the joints of the full body: pass the full array first
     def dop(nm):
         global WM
@@ -145,13 +154,13 @@ def make(name,sex,age,wt,pz,sleeve,leg,hair,st):
     a=dop(A);b=dop(B)
     if A.startswith('phone'):
         for arr in(a,b):pass
-        hv=wv[:,[i for i,q in enumerate(order) if q.startswith('finger') or q.startswith('metac')]].sum(1)>.6;ca,cb=a[hv].mean(0),b[hv].mean(0);bx=np.array([[x,y,z] for x in(-.8,.8) for y in(-.4,.4) for z in(-.05,.05)]);bt=np.array([[0,1,3],[0,3,2],[4,6,7],[4,7,5],[0,4,5],[0,5,1],[2,3,7],[2,7,6],[0,2,6],[0,6,4],[1,5,7],[1,7,3]]);o=len(a);a=np.vstack([a,bx+ca+[0,.25,.2]]);b=np.vstack([b,bx+cb+[0,.25,.2]]);tris=np.vstack([tris,bt+o]);mts=np.r_[mts,np.full(8,5)]
+        hv=wv[:,[i for i,q in enumerate(order) if q.startswith('finger') or q.startswith('metac')]].sum(1)>.6;ca,cb=a[hv].mean(0),b[hv].mean(0);bx=np.array([[x,y,z] for x in(-.72,.72) for y in(-.35,.35) for z in(-.04,.04)]);bt=np.array([[0,1,3],[0,3,2],[4,6,7],[4,7,5],[0,4,5],[0,5,1],[2,3,7],[2,7,6],[0,2,6],[0,6,4],[1,5,7],[1,7,3]]);o=len(a);a=np.vstack([a,bx+ca+[0,.25,.2]]);b=np.vstack([b,bx+cb+[0,.25,.2]]);tris=np.vstack([tris,bt+o]);mts=np.r_[mts,np.full(8,5)];hv_=np.vstack([hv_,np.zeros((8,4))])
     WM=W0;gy=a[:,1].min();a[:,1]-=gy;b[:,1]-=b[:,1].min();n=normals(a,tris)
-    return name,a/10,b/10,n,mts,tris
+    return name,a/10,b/10,n,mts,tris,hv_
 S=[('m1','male','young','average',('stand','stand2'),0,'long','short',.6),('m2','male','young','average',('phone','phone2'),1,'long','cap',.4),('m3','male','old','max',('cross','cross2'),0,'short','bald',.8),('m4','male','young','min',('cheer','cheer2'),0,'long','short',.9),('m5','male','old','average',('hips','hips2'),1,'long','short',.8),('m6','male','young','average',('point','point2'),1,'short','cap',.5),
  ('f1','female','young','average',('stand','stand2'),0,'skirt','long',.2),('f2','female','young','min',('phone','phone2'),0,'long','long',.3),('f3','female','young','average',('cheer','cheer2'),0,'short','long',.6),('f4','female','old','average',('clap','clap2'),1,'long','short',.4),('f5','female','young','average',('wave','wave2'),1,'skirt','long',.4),('f6','female','young','min',('hips','hips2'),1,'long','long',.6)]
 hd=[];buf=b''
 for s_ in S:
-    nm,a,b,n,m,t=make(*s_);print(nm,'h',round(a[:,1].max(),2),'verts',len(a),'tris',len(t))
-    q=np.zeros(len(a),np.dtype([('a','<i2',3),('b','<i2',3),('n','i1',3),('m','u1')]));q['a']=np.round(a*8000);q['b']=np.round(b*8000);q['n']=np.round(n*127);q['m']=m;i=t.astype('<u2').tobytes();x=q.tobytes();hd.append(dict(n=nm,v=len(a),i=t.size,o=len(buf),io=len(buf)+len(x)));buf+=x+i+b'\0'*((4-(len(x)+len(i))%4)%4)
+    nm,a,b,n,m,t,hc=make(*s_);print(nm,'h',round(a[:,1].max(),2),'verts',len(a),'tris',len(t))
+    q=np.zeros(len(a),np.dtype([('a','<i2',3),('b','<i2',3),('n','i1',3),('m','u1'),('h','i1',4)]));q['a']=np.round(a*8000);q['b']=np.round(b*8000);q['n']=np.round(n*127);q['m']=m;q['h']=np.round(np.clip(hc,-1,1)*127);i=t.astype('<u2').tobytes();x=q.tobytes();hd.append(dict(n=nm,v=len(a),i=t.size,o=len(buf),io=len(buf)+len(x)));buf+=x+i+b'\0'*((4-(len(x)+len(i))%4)%4)
 h=json.dumps(hd).encode();h+=b' '*((4-len(h)%4)%4);open('/home/claude/veloce/a/m/people.bin','wb').write(struct.pack('<I',len(h))+h+buf);print(len(buf)/1e6,'MB')
