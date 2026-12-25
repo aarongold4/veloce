@@ -5,8 +5,16 @@ const PARS=`uniform float uTime,uFogD,uFogH,uWet,uNight,uReflOn;uniform vec3 uSu
 vec3 atmos(vec3 c,vec3 p){vec3 v=p-cameraPosition;float d=length(v);v/=d;float h=exp(-max(0.,p.y)*uFogH);float f=1.-exp(-d*uFogD*mix(.45,1.,h));float s=pow(max(0.,dot(v,uSun)),6.);return mix(c,mix(uFogA,uFogB,s),f);}
 float hash1(float n){return fract(sin(n)*43758.5453);}float hash2(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vnoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash2(i),hash2(i+vec2(1,0)),f.x),mix(hash2(i+vec2(0,1)),hash2(i+vec2(1,1)),f.x),f.y);}
+float vnoiseX(vec2 p){return vnoise(p);}
 float fbm(vec2 p){return vnoise(p)*.5+vnoise(p*2.03+7.)*.25+vnoise(p*4.1+3.)*.125+vnoise(p*8.2)*.0625;}
 `;
+// The same noise worked out once into a repeating tile. Ground, rock, road and facades look it up instead of recomputing it dozens of times per pixel.
+const NZ=!/[?&]nonz/.test(location.search);let nzT;
+function noiseTile(){if(nzT)return nzT;const N=1024,P=64,c=N/P,d=new Uint16Array(N*N*4),L=[1,2,4,8].map(m=>{const n=P*m,a=new Float32Array(n*n);let q=1234567+m*7919;for(let i=0;i<n*n;i++){q=(q*1664525+1013904223)>>>0;a[i]=q/4294967296}return [m,n,a]}),W=[.5,.25,.125,.0625];
+  const f=new Float32Array(N*N),g=new Float32Array(N*N);L.forEach(([m,n,a],o)=>{const X=new Int32Array(N),X1=new Int32Array(N),F=new Float32Array(N);for(let i=0;i<N;i++){const p=(i+.5)/c*m,k=Math.floor(p),r=p-k;X[i]=k%n;X1[i]=(k+1)%n;F[i]=r*r*(3-2*r)}for(let y=0;y<N;y++){const y0=X[y]*n,y1=X1[y]*n,v=F[y];for(let x=0;x<N;x++){const u=F[x],A=a[y0+X[x]],B=a[y0+X1[x]],C=a[y1+X[x]],D=a[y1+X1[x]];const t=A+(B-A)*u,w=C+(D-C)*u,z=t+(w-t)*v,i=y*N+x;f[i]+=z*W[o];if(!o)g[i]=z}}});
+  for(let i=0;i<N*N;i++){d[i*4]=T.DataUtils.toHalfFloat(f[i]);d[i*4+1]=T.DataUtils.toHalfFloat(g[i]);d[i*4+3]=15360}
+  const t=new T.DataTexture(d,N,N,T.RGBAFormat,T.HalfFloatType);t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true;return nzT=t}
+const NP='uniform sampler2D uNz;float fbT(vec2 p){return texture2D(uNz,p*.015625,-.5).r;}float vnT(vec2 p){return texture2D(uNz,p*.015625,-.5).g;}\n';
 export function patch(m,{key='',uniforms={},vpars='',vert='',vnorm='',fpars='',color='',rough='',metal='',normal='',emis='',after='',out=''}={}){
   const prev=m.onBeforeCompile;const has=prev&&prev!==T.Material.prototype.onBeforeCompile;
   m.onBeforeCompile=(s,r)=>{if(has)prev(s,r);Object.assign(s.uniforms,G,uniforms);
@@ -16,9 +24,9 @@ export function patch(m,{key='',uniforms={},vpars='',vert='',vnorm='',fpars='',c
     w4=instanceMatrix*w4;
     #endif
     vW=(modelMatrix*w4).xyz;}`);
-    let f=PARS+fpars+'\n'+s.fragmentShader;const R=(a,b)=>{if(b)f=f.replace(a,a+'\n'+b)};
+    const nz=NZ&&/^(terr|cliff|road|gnd|fac|tyo|sea)/.test(key);if(nz)s.uniforms.uNz={value:noiseTile()};let f=fpars+'\n'+s.fragmentShader;const R=(a,b)=>{if(b)f=f.replace(a,a+'\n'+b)};
     R('#include <color_fragment>',color);R('#include <roughnessmap_fragment>',rough);R('#include <metalnessmap_fragment>',metal);R('#include <normal_fragment_maps>',normal);R('#include <emissivemap_fragment>',emis);R('#include <aomap_fragment>',after);
-    f=f.replace('#include <opaque_fragment>',out+'\n#include <opaque_fragment>\ngl_FragColor.rgb=atmos(min(gl_FragColor.rgb,vec3(18.)),vW);').replace('#include <fog_fragment>','');s.fragmentShader=f};
+    f=f.replace('#include <opaque_fragment>',out+'\n#include <opaque_fragment>\ngl_FragColor.rgb=atmos(min(gl_FragColor.rgb,vec3(18.)),vW);').replace('#include <fog_fragment>','');if(nz)f=NP+f.replace(/\bfbm\(/g,'fbT(').replace(/\bvnoise\(/g,'vnT(');s.fragmentShader=PARS+f};
   const ck=has?m.customProgramCacheKey():'';m.customProgramCacheKey=()=>ck+key;return m}
 const tl=new T.TextureLoader();export let ANISO=8;
 export function tex(n,{srgb=false,rep=true,aniso=ANISO,flip=true}={}){return new Promise((ok,no)=>tl.load('a/t/'+n+'.webp?v='+__V__,t=>{if(srgb)t.colorSpace=T.SRGBColorSpace;if(rep)t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=aniso;t.flipY=flip;t.needsUpdate=true;ok(t)},undefined,no))}
