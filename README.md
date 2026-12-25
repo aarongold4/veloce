@@ -25,7 +25,7 @@ The site is served straight from this folder. `index.html` and `js/` are build o
 
 ## Old version
 
-The first Veloce is in `legacy/` and at the git tag `v1`.
+The first Veloce is in `legacy/` and on the branch `v1-original`.
 
 ## Licences
 
