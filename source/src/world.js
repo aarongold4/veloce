@@ -1,6 +1,6 @@
 // Builds a city from baked map data.
 import * as T from 'three';import {HDRLoader} from 'three/addons/loaders/HDRLoader.js';import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
-import {G,GROUND,patch,tex,pbr,arrayTex,img,sky} from './gfx.js';import {Track} from './track.js';import {PAL,ROOM,modules,cliffs,weeds,tokyoStreet} from './detail.js';import {street} from './street.js';import {people} from './people.js';
+import {G,GROUND,patch,tex,pbr,arrayTex,img,sky,release} from './gfx.js';import {Track} from './track.js';import {PAL,ROOM,modules,cliffs,weeds,tokyoStreet} from './detail.js';import {street} from './street.js';import {people} from './people.js';
 export const CITY={
   tyo:{name:'Tokyo',sub:'Shiba · Toranomon',laps:3,sunAz:2.2,sunEl:.6,sun:[.5,.62,1],sunI:.12,env:.26,fogA:[.078,.066,.064],fogB:[.09,.074,.068],fogD:.0015,fogH:.006,wet:1,night:1,sky:{M:3,gain:[.13,.145,.2],haze:4.2,hz:.97,cap:.06},skyU:.6001,exposure:1.2,bloom:.2},
   tlv:{name:'Tel Aviv',sub:'Promenade · White City',laps:3,sunAz:Math.PI-.22,sunEl:.13,sun:[1,.47,.17],sunI:8,env:.8,fogA:[.36,.3,.36],fogB:[.95,.4,.14],fogD:.00022,fogH:.006,wet:0,night:0,sky:{M:6,gain:[1.02,.84,.86],haze:8,hz:.62,disc:30},skyU:.6047,exposure:1.05,bloom:.16,thr:5},
@@ -9,7 +9,7 @@ export const CITY={
 const V=(...a)=>new T.Vector3(...a);
 const rnd=(()=>{let s=9;return ()=>(s=(s*16807)%2147483647)/2147483647})();
 export async function buildWorld(k,renderer,say=()=>{}){
-  const C=CITY[k],scene=new T.Scene(),W={k,C,scene,anim:[],dispose(){scene.traverse(o=>{o.geometry?.dispose();for(const m of [].concat(o.material||[])){for(const p in m)m[p]?.isTexture&&m[p].dispose();m.dispose()}});W.env?.dispose()}};
+  const C=CITY[k],scene=new T.Scene(),W={k,C,scene,anim:[],dispose(){for(const c of W.cars||[])scene.remove(c.group);release(scene);W.env?.dispose()}};
   say('Loading map');const [cj,bin]=await Promise.all([fetch(`a/city/${k}.json?v=${__V__}`).then(r=>r.json()),fetch(`a/city/${k}.bin?v=${__V__}`).then(r=>r.arrayBuffer()),MeshoptDecoder.ready]);
   const tr=W.track=new Track(cj);const hl=new DataView(bin).getUint32(0,true),hd=JSON.parse(new TextDecoder().decode(new Uint8Array(bin,4,hl))),B0=4+hl;
   G.uSun.value.set(Math.cos(C.sunAz)*Math.cos(C.sunEl),Math.sin(C.sunEl),Math.sin(C.sunAz)*Math.cos(C.sunEl));G.uFogA.value.setRGB(...C.fogA);G.uFogB.value.setRGB(...C.fogB);G.uFogD.value=C.fogD;G.uFogH.value=C.fogH;G.uWet.value=C.wet;G.uNight.value=C.night;G.uReflOn.value=C.wet?1:0;

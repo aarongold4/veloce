@@ -22,7 +22,7 @@ export class Player{
     this.v+=-this.u*this.r*dt*(.075+.8*D);this.v*=Math.exp(-dt*(7.5-6*D)*(.22+.78*G));this.v=cl(this.v,-sp*.62,sp*.62);
     let fx=0;const rev=this.u<.7&&br>.5&&th<.1;if(rev)this.br=0;const f=Math.max(0,1-Math.pow(sp/(E.top*(1-.3*this.dmg)),3));if(this.th>0)fx+=(1-.42*this.dmg)*Math.min(E.cap,E.K/Math.max(4,sp)*2.0)*f*this.th*(this.shift>0?.35:1);if(this.br>0&&!rev)fx-=Math.sign(this.u)*Math.min(Math.abs(this.u)/dt,(this.wet?9.4:10.8)*this.br);if(rev&&this.u>-11)fx-=4.6;
     if(this.th<.05&&sp>.5)fx-=Math.sign(this.u)*(.18+sp*sp*.00022);fx-=Math.sign(this.u)*D*2.6;
-    this.u+=(fx-Math.sin(Math.atan(pr.slope))*6)*dt;const ay=this.u*this.r;
+    this.u+=(fx-Math.sin(Math.atan(pr.slope))*6)*dt;if(this.th<.05&&!rev&&Math.abs(this.u)<.35)this.u=0;const ay=this.u*this.r;
     const sy=Math.sin(this.yaw),cy=Math.cos(this.yaw);this.vx=sy*this.u-cy*this.v;this.vz=cy*this.u+sy*this.v;this.x+=this.vx*dt;this.z+=this.vz*dt;
     this.ax+=(fx-this.ax)*Math.min(1,dt*8);this.ay+=(ay-this.ay)*Math.min(1,dt*8);this.steer=cl(want*2.62+(-this.v/Math.max(8,sp))*D,-.5,.5);
     const use=Math.abs(ay)/A;this.slip=Math.max(D>.15&&sp>6?.13+D*.3:0,use>.93?.13+(use-.93)*.8:0,this.br>.95&&sp>16?.16:0,this.th>.9&&sp<7&&sp>.5?.16:0);

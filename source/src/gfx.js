@@ -15,8 +15,11 @@ function noiseTile(){if(nzT)return nzT;const N=1024,P=64,c=N/P,d=new Uint16Array
   for(let i=0;i<N*N;i++){d[i*4]=T.DataUtils.toHalfFloat(f[i]);d[i*4+1]=T.DataUtils.toHalfFloat(g[i]);d[i*4+3]=15360}
   const t=new T.DataTexture(d,N,N,T.RGBAFormat,T.HalfFloatType);t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true;return nzT=t}
 const NP='uniform sampler2D uNz;float fbT(vec2 p){return texture2D(uNz,p*.015625,-.5).r;}float vnT(vec2 p){return texture2D(uNz,p*.015625,-.5).g;}\n';
+// Which textures each patched material uses, so a location can hand all of them back.
+export const OWN=new WeakMap();
+export function release(root){const T2=t=>{if(t?.isTexture&&!t.isRenderTargetTexture&&t!==nzT)t.dispose()},keep=new Set(Object.values(G));const U=u=>{for(const k in u){const x=u[k];if(!x||keep.has(x))continue;for(const v of [].concat(x.value??[]))T2(v)}};root.traverse(o=>{o.geometry?.dispose();if(o.isInstancedMesh)o.dispose();if(o.isLight)o.dispose?.();for(const m of [].concat(o.material||[],o.customDepthMaterial||[])){for(const p in m)T2(m[p]);U(m.uniforms);U(OWN.get(m));m.dispose()}})}
 export function patch(m,{key='',uniforms={},vpars='',vert='',vnorm='',fpars='',color='',rough='',metal='',normal='',emis='',after='',out=''}={}){
-  const prev=m.onBeforeCompile;const has=prev&&prev!==T.Material.prototype.onBeforeCompile;
+  OWN.set(m,{...OWN.get(m),...uniforms});const prev=m.onBeforeCompile;const has=prev&&prev!==T.Material.prototype.onBeforeCompile;
   m.onBeforeCompile=(s,r)=>{if(has)prev(s,r);Object.assign(s.uniforms,G,uniforms);
     s.vertexShader='varying vec3 vW;uniform float uTime;\n'+vpars+'\n'+s.vertexShader.replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\n'+vnorm).replace('#include <begin_vertex>','#include <begin_vertex>\n'+vert).replace('#include <project_vertex>',`#include <project_vertex>
     {vec4 w4=vec4(transformed,1.);
