@@ -153,6 +153,20 @@ else:TH=lambda x,y:np.zeros_like(np.asarray(x,float))
 if k=='tlv':
     def TH(x,y):
         d,i=T.query(np.stack([np.asarray(x,float),np.asarray(y,float)],-1).reshape(-1,2));return ry[i].reshape(np.shape(x))
+# ---- infill lots (Tel Aviv): small apartment houses where the map leaves bare ground beside the road
+if k=='tlv':
+    from shapely.strtree import STRtree as _ST
+    r2=random.Random(41);BU=[b[0].buffer(2.2) for b in B];TB=_ST(BU);NW=[];sd2=edt(sm==0)*res;nn_=0
+    for side in(-1,1):
+        i=0.
+        while i<n:
+            j=int(i)%n;W_=r2.choice([12,13.5,15,17,19,22]);D_=r2.uniform(11,16);t_=tan[j];m_=np.array([-t_[1],t_[0]])*side;hit=False
+            for f_ in(HW+6.6+r2.choice([0,0,1.5,3]),HW+16,HW+26):
+                o_=q[j]-t_*W_/2+m_*f_;pg_=Polygon([o_,o_+t_*W_,o_+t_*W_+m_*D_,o_+m_*D_]);uu,vv=np.meshgrid(np.linspace(-1,W_+1,10),np.linspace(-1,D_,10));X=o_[0]+t_[0]*uu+m_[0]*vv;Y=o_[1]+t_[1]*uu+m_[1]*vv
+                if any(BU[z_].intersects(pg_) for z_ in TB.query(pg_)) or any(p_.distance(pg_)<2.4 for p_ in NW[-40:]) or (sample(G4[...,0],X,Y)>112).any() or (sample(gm,X,Y)>0).mean()>.12 or sample(sea,X,Y).max()>0 or sample(sd2,X,Y).min()<45 or T.query(np.c_[X.ravel(),Y.ravel()])[0].min()<HW+5.2:continue
+                hit=True;NW.append(pg_);B.append((pg_,{'building':'yes','building:levels':str(r2.choice([3,3,4,4,5,5,6]))}));nn_+=1;break
+            i+=(W_+r2.uniform(3,8))/2 if hit else 2
+    print('infill lots',nn_)
 # ---- extruded buildings
 if k!='tyo':
     V=[];MOD=[];GREEN=[];bm0=fill([list(b[0].exterior.coords) for b in B]);cnt=0;TH_={0:10.5,1:9.9,2:10.0,3:17.5,4:14.,5:14.,6:14.} # tile height per family; layers = family*3+variant, families 4+ single PBR

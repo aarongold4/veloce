@@ -31,7 +31,7 @@ export function loadCarData(id,lod){
 const N=19;
 // role: colour, metalness, roughness, clearcoat
 const base=[[0,0,0,0,.3,1],[0,0,0,0,.3,1],[.012,.012,.014,.35,.36,1],[.006,.006,.007,.1,.12,1],[.016,.016,.018,0,.62,0],[.011,.011,.012,0,.86,0],[.1,.1,.11,.92,.24,.4],[.78,.79,.8,1,.09,0],[.36,.35,.34,.95,.38,0],[.6,.02,.02,.2,.32,1],[.004,.005,.006,0,.03,0],[.9,.93,1,.1,.1,1],[.35,.004,.006,.0,.12,1],[.2,.004,.006,.2,.12,1],[.018,.017,.017,0,.72,0],[.45,.46,.48,1,.16,0],[.9,.32,.03,0,.2,1],[.8,.8,.78,0,.4,.6],[.02,.02,.02,0,.4,0]];
-const VDECL=`attribute vec2 fin;varying vec3 vObj;varying vec3 vON;varying float vAO;flat varying int vRole;
+const VDECL=`uniform float uRimR,uTyH;attribute vec2 fin;varying vec3 vObj;varying vec3 vON;varying float vAO;flat varying int vRole;
 `;
 const FDECL=`uniform float uSp,uBlur,uRimR,uDirt,uTyH;uniform sampler2D uTy;uniform vec4 uIn;uniform vec3 uCol[${N}];uniform vec4 uMR[${N}];uniform sampler2D uLiv;uniform vec3 uMin,uSpan;uniform vec4 uPaint;uniform vec3 uShift;uniform float uFlop,uBrake,uHead,uCarbonBody,uLivOn;uniform vec3 uGlow;uniform samplerCube uProbe;uniform float uProbeOn;uniform vec2 uYaw;
 vec3 probe(vec3 d,float r){d=vec3(d.x*uYaw.y-d.z*uYaw.x,d.y,d.x*uYaw.x+d.z*uYaw.y);return textureLod(uProbe,vec3(-d.x,d.yz),r*7.).rgb;}
@@ -77,7 +77,7 @@ export function carMaterial(lod,still){
   blank??=(()=>{const t=new T.DataTexture(new Uint8Array(4),1,1);t.needsUpdate=true;return t})();
   const u=m.userData.u={uCol:{value:base.map(b=>new T.Vector3(b[0],b[1],b[2]))},uMR:{value:base.map(b=>new T.Vector4(b[3],b[4],b[5],0))},uLiv:{value:blank},uMin:{value:new T.Vector3()},uSpan:{value:new T.Vector3(1,1,1)},uPaint:{value:new T.Vector4()},uShift:{value:new T.Vector3()},uFlop:{value:0},uBrake:{value:0},uHead:{value:1},uCarbonBody:{value:0},uGlow:{value:new T.Vector3()},uLivOn:{value:0},uYaw:{value:new T.Vector2(0,1)},uIn:{value:new T.Vector4(0,0,0,0)},uSp:{value:0},uBlur:{value:0},uRimR:{value:0},uTyH:{value:.1},uDirt:{value:0},uTy:{value:tyreText()},uProbe:still?{value:null}:PROBE.t,uProbeOn:still?{value:0}:PROBE.on};
   m.onBeforeCompile=s=>{Object.assign(s.uniforms,u);
-    s.vertexShader=VDECL+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvObj=position;vON=normal;vRole=int(fin.x+.5);vAO=fin.y/255.;');
+    s.vertexShader=VDECL+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvObj=position;vON=normal;vRole=int(fin.x+.5);vAO=fin.y/255.;if(uRimR>0.&&vRole==5){vec3 dn=normalize(transpose(mat3(modelMatrix))*vec3(0.,-1.,0.));float R0=uRimR+uTyH,sq=.011,h=dot(position.yz,dn.yz),lim=R0-sq,rr=length(position.yz);float near=smoothstep(R0*.80,R0*.985,h);float mid=clamp((rr-uRimR)/uTyH,0.,1.);transformed.x+=sign(position.x)*near*.017*sin(mid*3.1416)*step(.045,abs(position.x));if(h>lim)transformed.yz-=dn.yz*(h-lim);}');
     s.fragmentShader=FDECL+s.fragmentShader
      .replace('#include <color_fragment>',`
       int R=vRole;vec3 rc=uCol[R];vec4 mr=uMR[R];float ccR=.03;vec3 oN=normalize(vON);float isP=R==0?1.:0.;float fl=0.;

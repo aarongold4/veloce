@@ -1,0 +1,157 @@
+# Spectators from the MakeHuman base mesh, rig and body targets (CC0): shaped, dressed, posed twice (the shader blends) and thinned out.
+import numpy as np,json,struct,sys
+import fast_simplification as fs
+from scipy.sparse import coo_matrix,diags
+D='/tmp/mh/makehuman/makehuman/data/'
+V=[];F=[];G=[];g=''
+for l in open(D+'3dobjs/base.obj'):
+    if l.startswith('v '):V.append([float(x) for x in l.split()[1:4]])
+    elif l.startswith('g '):g=l.split()[1]
+    elif l.startswith('f '):F.append([int(x.split('/')[0])-1 for x in l.split()[1:]]);G.append(g)
+V=np.array(V);G=np.array(G);TR=[];TG=[]
+for f,q in zip(F,G):
+    TR.append(f[:3]);TG.append(q)
+    if len(f)==4:TR.append([f[0],f[2],f[3]]);TG.append(q)
+TR=np.array(TR);TG=np.array(TG)
+def target(n):
+    d=np.zeros_like(V)
+    for l in open(D+'targets/macrodetails/'+n+'.target'):
+        p=l.split()
+        if len(p)==4 and p[0].isdigit():d[int(p[0])]=[float(x) for x in p[1:]]
+    return d
+SK=json.load(open(D+'rigs/default.mhskel'));W=json.load(open(D+'rigs/default_weights.mhw'))['weights'];BN=[b for b in SK['bones']];order=[]
+def add(b):
+    p=SK['bones'][b]['parent']
+    if p and p not in order:add(p)
+    if b not in order:order.append(b)
+for b in BN:add(b)
+WM=np.zeros((len(V),len(order)))
+for b,l in W.items():
+    for v,w in l:WM[v,order.index(b)]=w
+s=WM.sum(1);WM[s==0,order.index('root')]=1;WM/=WM.sum(1,keepdims=True)
+grp=lambda names:WM[:,[i for i,b in enumerate(order) if any(b.startswith(n) for n in names)]].sum(1)
+wArm1=grp(['upperarm']);wArm2=grp(['lowerarm']);wHand=grp(['wrist','metacarpal','finger']);wFoot=grp(['foot','toe']);wLeg1=grp(['upperleg']);wLeg2=grp(['lowerleg']);wTor=grp(['spine','breast','clavicle','shoulder']);wPel=grp(['pelvis','root']);wNeck=grp(['neck']);wHead=1-wArm1-wArm2-wHand-wFoot-wLeg1-wLeg2-wTor-wPel-wNeck
+def arc(a,b):
+    a=a/np.linalg.norm(a);b=np.array(b,float);b/=np.linalg.norm(b);v=np.cross(a,b);c=a@b;K=np.array([[0,-v[2],v[1]],[v[2],0,-v[0]],[-v[1],v[0],0]]);return np.eye(3)+K+K@K/(1+c)
+P={
+ 'stand':dict(uL=(.20,-1,.03),lL=(.10,-1,.22),uR=(-.2,-1,0),lR=(-.08,-1,.28)),
+ 'stand2':dict(uL=(.24,-1,.06),lL=(.06,-1,.32),uR=(-.24,-1,.05),lR=(-.04,-1,.36),hd=(.10,1,.02)),
+ 'phone':dict(uL=(.22,-.72,.62),lL=(-.42,.72,.62),uR=(-.22,-.72,.62),lR=(.42,.72,.62)),
+ 'phone2':dict(uL=(.24,-.70,.60),lL=(-.44,.76,.58),uR=(-.24,-.70,.60),lR=(.44,.76,.58)),
+ 'hips':dict(uL=(.62,-.78,-.28),lL=(-.72,-.52,.42),uR=(-.62,-.78,-.28),lR=(.72,-.52,.42)),
+ 'hips2':dict(uL=(.60,-.80,-.25),lL=(-.70,-.55,.42),uR=(-.60,-.80,-.25),lR=(.70,-.55,.42),hd=(-.08,1,.05)),
+ 'cheer':dict(uL=(.42,.88,.12),lL=(.08,1,.12),uR=(-.42,.88,.12),lR=(-.06,1,.10)),
+ 'cheer2':dict(uL=(.72,.52,.22),lL=(.10,.95,.35),uR=(-.72,.52,.22),lR=(-.08,.95,.35)),
+ 'clap':dict(uL=(.16,-.85,.38),lL=(-.62,.42,.72),uR=(-.16,-.85,.38),lR=(.62,.42,.72)),
+ 'clap2':dict(uL=(.26,-.85,.34),lL=(-.10,.40,.90),uR=(-.26,-.85,.34),lR=(.10,.40,.90)),
+ 'cross':dict(uL=(.22,-.95,.26),lL=(-.90,.02,.42),uR=(-.22,-.95,.30),lR=(.90,.14,.46)),
+ 'cross2':dict(uL=(.22,-.95,.26),lL=(-.90,.04,.42),uR=(-.22,-.95,.30),lR=(.90,.16,.46),hd=(.07,1,.03)),
+ 'point':dict(uL=(.20,-1,.03),lL=(.10,-1,.22),uR=(-.35,-.12,.93),lR=(-.22,.10,.97)),
+ 'point2':dict(uL=(.20,-1,.03),lL=(.10,-1,.24),uR=(-.55,-.12,.83),lR=(-.42,.12,.90)),
+ 'wave':dict(uL=(.20,-1,.03),lL=(.10,-1,.22),uR=(-.62,.72,.10),lR=(.05,1,.10)),
+ 'wave2':dict(uL=(.20,-1,.03),lL=(.10,-1,.22),uR=(-.62,.72,.10),lR=(-.65,.78,.10)),
+}
+def pose(X,name,st):
+    J={k:X[v].mean(0) for k,v in SK['joints'].items()};p=P[name];R={};T={};h=lambda b:J[SK['bones'][b]['head']];tdir=lambda b,c:h(c)-h(b)
+    spec={}
+    for s_ in 'LR':
+        sg=1 if s_=='L' else -1;spec['upperarm01.'+s_]=arc(tdir('upperarm01.'+s_,'lowerarm01.'+s_),p['u'+s_]);spec['lowerarm01.'+s_]=arc(tdir('lowerarm01.'+s_,'wrist.'+s_),p['l'+s_])
+        spec['upperleg01.'+s_]=arc(tdir('upperleg01.'+s_,'lowerleg01.'+s_),(sg*(.02+.05*st),-1,.05*sg*st));spec['lowerleg01.'+s_]=arc(tdir('lowerleg01.'+s_,'foot.'+s_),(sg*(.0+.03*st),-1,-.03));spec['foot.'+s_]=arc(np.array([0,0,1.]),(sg*.28,0,1))
+    if 'hd' in p:spec['head']=arc(np.array([0,1.,0]),p['hd'])
+    Y=np.zeros_like(X)
+    for i,b in enumerate(order):
+        q=SK['bones'][b]['parent'];R[b]=spec.get(b,R[q] if q else np.eye(3));hb=h(b);T[b]=(R[q]@(hb-h(q))+T[q]) if q else hb
+        w=WM[:,i];m=w>0;Y[m]+=w[m,None]*((X[m]-hb)@R[b].T+T[b])
+    return Y
+def lap(X,tris,it,lam=.6,fix=None):
+    e=np.concatenate([tris[:,[0,1]],tris[:,[1,2]],tris[:,[2,0]]]);e=np.concatenate([e,e[:,::-1]]);n=len(X);A=coo_matrix((np.ones(len(e)),(e[:,0],e[:,1])),(n,n)).tocsr();A.data[:]=1;d=np.asarray(A.sum(1)).ravel();d[d==0]=1;A=diags(1/d)@A;X=X.copy();u=np.unique(tris)
+    for _ in range(it):
+        Z=A@X;X[u]=X[u]*(1-lam)+Z[u]*lam
+    return X
+def normals(X,t):
+    n=np.cross(X[t[:,1]]-X[t[:,0]],X[t[:,2]]-X[t[:,0]]);N=np.zeros_like(X)
+    for i in range(3):np.add.at(N,t[:,i],n)
+    return N/np.maximum(np.linalg.norm(N,axis=1,keepdims=True),1e-9)
+body=TR[TG=='body']
+def make(name,sex,age,wt,pz,sleeve,leg,hair,st):
+    X=V+target(f'caucasian-{sex}-{age}')+target(f'universal-{sex}-{age}-averagemuscle-{wt}weight')
+    parts=[]
+    J=lambda k:X[SK['joints'][k]].mean(0)
+    shoulder=J('upperarm01.L____head') if 'upperarm01.L____head' in SK['joints'] else None
+    head=J(SK['bones']['head']['head']);el=J('eye.L____head') if 'eye.L____head' in SK['joints'] else X[np.unique(TR[TG=='helper-l-eye'])].mean(0);ey,ez=el[1],el[2]
+    hipy=J(SK['bones']['upperleg01.L']['head'])[1];waist=hipy+1.15;hem=hipy-.75 if sex=='male' else hipy+.35 if leg=='skirt' else hipy-.35
+    # elbows/knees fractions
+    el_=np.zeros(len(V))
+    top=(wTor+wPel+wArm1+wLeg1+(wArm2 if sleeve else 0)*1>.5)&(X[:,1]>hem)&(wHand<.35);
+    if not sleeve:
+        a0,a1=J(SK['bones']['upperarm01.L']['head']),J(SK['bones']['lowerarm01.L']['head']);
+        t=np.maximum(((X-a0)@(a1-a0))/((a1-a0)@(a1-a0)),((X*[-1,1,1]-a0)@(a1-a0))/((a1-a0)@(a1-a0)));top&=~((wArm1+wArm2>.5)&(t>.62))
+    neck=J(SK['bones']['neck01']['head']);top&=X[:,1]<neck[1]+.28-.0*X[:,2]
+    kn=J(SK['bones']['lowerleg01.L']['head'])[1];an=J(SK['bones']['foot.L']['head'])[1]
+    bot=(wLeg1+wLeg2+wPel+wTor+wFoot>.5)&(X[:,1]<waist)&(X[:,1]>(an+.02 if leg=='long' else kn-.1 if leg=='short' else hipy-1.2))&(wHand+wArm2+wArm1<.3)
+    foot=(X[:,1]<an+.35)&(wFoot+wLeg2>.5)
+    fsel=lambda m:body[m[body].all(1)]
+    def cloth(m,mt,it,off,n,flare=None):
+        t=fsel(m);Y=lap(X,t,it);N=normals(Y,t);Y=Y+N*off
+        if flare is not None:Y=Y+flare(Y,N)
+        parts.append((Y,t,mt,n))
+    skin=~(top|foot) if leg!='x' else ~top
+    if leg in('long',):skin&=~bot
+    else:skin&=~bot
+    
+    for _ in range(3):skin[np.unique(body[skin[body].any(1)])]=True
+    sk=body[skin[body].any(1)];sk=sk[(X[sk][:,:,1].mean(1)>an)]
+    parts.append((X,sk[wHead[sk].mean(1)>.5],0,1000));parts.append((X,sk[(wHead[sk].mean(1)<=.5)],0,620))
+    cloth(bot,2,14,.10 if leg!='tight' else .04,430,(lambda Y,N:N*(.16*np.clip((kn+1-Y[:,1])/3,0,1))[:,None]) if leg=='long' else (lambda Y,N:N*(.22*np.clip((hipy-Y[:,1])/3,0,1))[:,None]))
+    if leg=='skirt':
+        t=TR[TG=='helper-skirt'];t=t[X[t][:,:,1].min(1)>kn+.2];parts.append((X+normals(X,t)*.06,t,2,260))
+    cloth(top,1,12,.16,620,lambda Y,N:N*(.10*np.clip((waist-.2-Y[:,1])/1.5,0,1))[:,None])
+    ft=fsel(foot);Y=lap(X,ft,34)+0;Y=Y+normals(Y,ft)*.16;gy=X[ft][:,:,1].min();Y[:,1]=np.maximum(Y[:,1],gy-.12);parts.append((Y,ft,3,200))
+    hN=normals(X,body);r=np.sin(X[:,0]*9)*np.sin(X[:,2]*8+X[:,1]*7)
+    hl=(wHead>.5)&((X[:,1]>ey+.62-.10*np.abs(X[:,0]))|((X[:,2]<ez-1.05)&(X[:,1]>ey-.55)));ht=fsel(hl);thick=.17 if hair=='short' else .22
+    if hair!='bald':Y=lap(X,ht,3,.5)+hN*(thick+.05*r)[:,None];parts.append((Y,ht,4,300))
+    if hair=='long':
+        t=TR[TG=='helper-hair'];m_=X[t].mean(1);t=t[(X[t][:,:,1].min(1)>neck[1]-1.1)&~((m_[:,2]>ez-.75)&(m_[:,1]<ey+.75))];parts.append((X,t,4,420))
+    if hair=='cap':
+        Y=X+hN*.26;t=ht;parts[-1]=(Y,t,7,300);a=np.linspace(-1.1,1.1,9);c=np.array([0,ey+.72,ez-.55]);idx=len(X)
+        ring=[c+np.array([np.sin(q)*.78,0,np.cos(q)*.78]) for q in a]+[c+np.array([np.sin(q)*.9,-.12,np.cos(q)*1.45+.0]) for q in a]
+        XX=np.vstack([X,ring]);tt=[]
+        for i in range(8):tt+=[[idx+i,idx+9+i,idx+i+1],[idx+i+1,idx+9+i,idx+10+i]]
+        parts.append((XX,np.array(tt),7,99,'head'))
+    for q in('helper-l-eye','helper-r-eye'):
+        t=TR[TG==q];c=X[np.unique(t)].mean(0);d=np.linalg.norm(X[t].mean(1)[:,:2]-c[:2],axis=1);fr=X[t].mean(1)[:,2]>c[2];ir=(d<.075)&fr;t0=t[fr&~ir];parts.append((X,t0,6,40));parts.append((X,t[ir],5,20))
+    # eyebrows and lips as thin dark patches on the face
+    OUT=[[],[],[],[]];off=0
+    A,B=pz
+    global WM;W0=WM
+    bases=[]
+    for prt in parts:
+        Y,t,mt,n=prt[:4];u,inv=np.unique(t,return_inverse=True);t2=inv.reshape(-1,3);Yv=Y[u].astype(np.float32)
+        ww=W0[u] if len(prt)<5 else np.eye(len(order))[[order.index('head')]*len(u)]
+        if len(t2)>n:
+            pv,pt=Yv,t2.astype(np.int32)
+            for _ in range(5):
+                if len(pt)>n*1.1:pv,pt=fs.simplify(pv,pt,target_count=n,agg=8)
+        else:pv,pt=Yv,t2
+        from scipy.spatial import cKDTree
+        ii=cKDTree(Yv).query(pv)[1];bases.append((pv.astype(float),pt,mt,ww[ii]))
+    pv=np.vstack([b[0] for b in bases]);wv=np.vstack([b[3] for b in bases]);tris=[];mts=[];o=0
+    for b in bases:tris.append(b[1]+o);mts.append(np.full(len(b[0]),b[2]));o+=len(b[0])
+    tris=np.vstack(tris);mts=np.concatenate(mts);WM=wv
+    # pose with the joints of the full body: pass the full array first
+    def dop(nm):
+        global WM
+        full=np.vstack([X,pv]);WM=np.vstack([W0,wv]);r_=pose(full,nm,st)[len(X):];return r_
+    a=dop(A);b=dop(B)
+    if A.startswith('phone'):
+        for arr in(a,b):pass
+        hv=wv[:,[i for i,q in enumerate(order) if q.startswith('finger') or q.startswith('metac')]].sum(1)>.6;ca,cb=a[hv].mean(0),b[hv].mean(0);bx=np.array([[x,y,z] for x in(-.8,.8) for y in(-.4,.4) for z in(-.05,.05)]);bt=np.array([[0,1,3],[0,3,2],[4,6,7],[4,7,5],[0,4,5],[0,5,1],[2,3,7],[2,7,6],[0,2,6],[0,6,4],[1,5,7],[1,7,3]]);o=len(a);a=np.vstack([a,bx+ca+[0,.25,.2]]);b=np.vstack([b,bx+cb+[0,.25,.2]]);tris=np.vstack([tris,bt+o]);mts=np.r_[mts,np.full(8,5)]
+    WM=W0;gy=a[:,1].min();a[:,1]-=gy;b[:,1]-=b[:,1].min();n=normals(a,tris)
+    return name,a/10,b/10,n,mts,tris
+S=[('m1','male','young','average',('stand','stand2'),0,'long','short',.6),('m2','male','young','average',('phone','phone2'),1,'long','cap',.4),('m3','male','old','max',('cross','cross2'),0,'short','bald',.8),('m4','male','young','min',('cheer','cheer2'),0,'long','short',.9),('m5','male','old','average',('hips','hips2'),1,'long','short',.8),('m6','male','young','average',('point','point2'),1,'short','cap',.5),
+ ('f1','female','young','average',('stand','stand2'),0,'skirt','long',.2),('f2','female','young','min',('phone','phone2'),0,'long','long',.3),('f3','female','young','average',('cheer','cheer2'),0,'short','long',.6),('f4','female','old','average',('clap','clap2'),1,'long','short',.4),('f5','female','young','average',('wave','wave2'),1,'skirt','long',.4),('f6','female','young','min',('hips','hips2'),1,'long','long',.6)]
+hd=[];buf=b''
+for s_ in S:
+    nm,a,b,n,m,t=make(*s_);print(nm,'h',round(a[:,1].max(),2),'verts',len(a),'tris',len(t))
+    q=np.zeros(len(a),np.dtype([('a','<i2',3),('b','<i2',3),('n','i1',3),('m','u1')]));q['a']=np.round(a*8000);q['b']=np.round(b*8000);q['n']=np.round(n*127);q['m']=m;i=t.astype('<u2').tobytes();x=q.tobytes();hd.append(dict(n=nm,v=len(a),i=t.size,o=len(buf),io=len(buf)+len(x)));buf+=x+i+b'\0'*((4-(len(x)+len(i))%4)%4)
+h=json.dumps(hd).encode();h+=b' '*((4-len(h)%4)%4);open('/home/claude/veloce/a/m/people.bin','wb').write(struct.pack('<I',len(h))+h+buf);print(len(buf)/1e6,'MB')

@@ -1,6 +1,6 @@
 // Shared uniforms, material patching and atmosphere.
 import * as T from 'three';
-export const G={uTime:{value:0},uSun:{value:new T.Vector3(0,1,0)},uFogA:{value:new T.Color()},uFogB:{value:new T.Color()},uFogD:{value:.0008},uFogH:{value:.004},uWet:{value:0},uNight:{value:0},uRefl:{value:null},uReflM:{value:new T.Matrix4()},uReflOn:{value:0},uRes:{value:new T.Vector2(1,1)}};
+export const G={uTime:{value:0},uSun:{value:new T.Vector3(0,1,0)},uFogA:{value:new T.Color()},uFogB:{value:new T.Color()},uFogD:{value:.0008},uFogH:{value:.004},uWet:{value:0},uNight:{value:0},uRefl:{value:null},uReflM:{value:new T.Matrix4()},uReflOn:{value:0},uRear:{value:null},uRearM:{value:new T.Matrix4()},uRearOn:{value:0},uMc:{value:[0,1,2].map(()=>new T.Vector3())},uMn:{value:[0,1,2].map(()=>new T.Vector4())},uRes:{value:new T.Vector2(1,1)}};
 const PARS=`uniform float uTime,uFogD,uFogH,uWet,uNight,uReflOn;uniform vec3 uSun,uFogA,uFogB;uniform vec2 uRes;varying vec3 vW;
 vec3 atmos(vec3 c,vec3 p){vec3 v=p-cameraPosition;float d=length(v);v/=d;float h=exp(-max(0.,p.y)*uFogH);float f=1.-exp(-d*uFogD*mix(.45,1.,h));float s=pow(max(0.,dot(v,uSun)),6.);return mix(c,mix(uFogA,uFogB,s),f);}
 float hash1(float n){return fract(sin(n)*43758.5453);}float hash2(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
@@ -34,4 +34,4 @@ export function sky(t,o){const m=new T.ShaderMaterial({side:T.BackSide,depthWrit
   const s=new T.Mesh(new T.IcosahedronGeometry(1,5),m);s.frustumCulled=false;s.renderOrder=-10;s.scale.setScalar(5000);return s}
 
 // Where every car stands, so the road itself can darken under tyres and sills and glow behind the lamps.
-export const CARS_ON=8,GROUND={uCar:{value:Array.from({length:8},()=>new T.Vector4(1e6,1e6,0,1))},uCarB:{value:Array.from({length:8},()=>new T.Vector4())},uCon:{value:null}};
+export const CARS_ON=8,GROUND={uCar:{value:Array.from({length:8},()=>new T.Vector4(1e6,1e6,0,1))},uCarB:{value:Array.from({length:8},()=>new T.Vector4())},uCon:{value:null},uLa:{value:Array.from({length:8},()=>new T.Vector4(1e6,1e6,1e6,1e6))}};
