@@ -16,7 +16,7 @@ const cache=new Map();
 export function loadCarData(id,lod){
   const k=id+lod;if(!cache.has(k))cache.set(k,(async()=>{
     await MeshoptDecoder.ready;
-    const b=await(await fetch(`a/cars/${k}.bin`)).arrayBuffer();const hl=new DataView(b).getUint32(0,true);
+    const b=await(await fetch(`a/cars/${k}.bin?v=${__V__}`)).arrayBuffer();const hl=new DataView(b).getUint32(0,true);
     const h=JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,hl)));const o=4+hl;h.g={};
     for(const m of h.m){const vb=new Uint8Array(m.n*16);MeshoptDecoder.decodeVertexBuffer(vb,m.n,16,new Uint8Array(b,o+m.v[0],m.v[1]));
       const ib=new Uint8Array(m.i*4);MeshoptDecoder.decodeIndexBuffer(ib,m.i,4,new Uint8Array(b,o+m.x[0],m.x[1]));
