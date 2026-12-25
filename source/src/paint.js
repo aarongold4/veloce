@@ -1,9 +1,9 @@
 // Paint finishes and procedurally drawn liveries. Sheet layout (v up): 0-.3 right side, .3-.6 left side, .6-1 top view. u runs tail to nose.
 import * as T from 'three';
 export const FINISH={
-  gloss:{n:'Gloss',m:0,r:.42,cc:1,ccr:.02,flake:0},
-  metallic:{n:'Metallic',m:.72,r:.34,cc:1,ccr:.02,flake:.9,flop:.55,k:.95},
-  pearl:{n:'Pearl',m:.45,r:.3,cc:1,ccr:.02,flake:.55,flop:.5,k:.8,shift:'pearl'},
+  gloss:{n:'Gloss',m:0,r:.55,cc:1,ccr:.02,flake:0},
+  metallic:{n:'Metallic',m:.8,r:.38,cc:1,ccr:.02,flake:.9,flop:.55,k:.95},
+  pearl:{n:'Pearl',m:.45,r:.3,cc:1,ccr:.02,flake:.55,flop:.32,k:.75,shift:'pearl'},
   candy:{n:'Candy',m:.95,r:.22,cc:1,ccr:.015,flake:.35,flop:.8,k:1.05},
   chameleon:{n:'Colour-shift',m:.85,r:.26,cc:1,ccr:.02,flake:.5,flop:1.5,shift:'flip'},
   satin:{n:'Satin',m:.55,r:.42,cc:.25,ccr:.42,flake:0},

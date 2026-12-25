@@ -1,0 +1,2 @@
+import {open,save} from './shot.mjs';import fs from 'fs';const {b,p}=await open('http://localhost:5199/imp.html');await p.waitForFunction('window.ready');fs.mkdirSync('imp',{recursive:true});
+for(const n of ['searsia_burchellii','searsia_lucida','didelta_spinosa','wild_rooibos_bush']){const r=await p.evaluate(n=>go(n),n);r.out.forEach((f,i)=>{save(`imp/${n}_${i}a.png`,f[0]);save(`imp/${n}_${i}n.png`,f[1])});console.log(n,r.w,r.h)}await b.close()
