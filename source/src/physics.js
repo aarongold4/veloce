@@ -8,7 +8,7 @@ export class Player{
   reset(s,l){const a=this.tr.at(s);this.x=a.x-a.tz*l;this.z=a.z+a.tx*l;this.y=a.y;this.yaw=Math.atan2(a.tx,a.tz);this.u=0;this.v=0;this.r=0;this.vx=0;this.vz=0;this.st=0;this.steer=0;this.i=this.tr.nearest(this.x,this.z);this.pr=this.tr.project(this.x,this.z,this.i);this.gear=0;this.rpm=this.spec.idle;this.th=0;this.br=0;this.slip=0;this.ax=0;this.ay=0;this.roll=0;this.pitch=0;this.hit=0;this.shift=0;this.spin=0;this.lap=0;this.ls=this.pr.s;this.drift=0;this.scrape=0;this.slope=0}
   step(inp,dt){const T=this.tr,S=this.spec,E=this.eng;const pr=this.pr=T.project(this.x,this.z,this.i);this.i=pr.i;const sp=Math.abs(this.u);let th=inp.th,br=inp.br,st=inp.st;
     const A=this.A*(1+.28*Math.min(1,sp/70));                 // lateral grip, m/s2, with downforce
-    const kmax=Math.min(1/5.4,A*(1+.18*this.br*Math.min(1,Math.abs(this.st)))/Math.max(30,sp*sp));           // tightest arc the tyres will hold at this speed
+    const kmax=Math.min(1/4.6,A*(1+.18*this.br*Math.min(1,Math.abs(this.st)))/Math.max(30,sp*sp));           // tightest arc the tyres will hold at this speed
     // autopilot only: follows the racing line and brakes for bends
     if(this.assist===2){const la=Math.max(7,sp*.5),q=T.at(pr.s+la),l=cl(q.line*.82+st*3.4,-T.hw+1.5,T.hw-1.5);const X=q.x-q.tz*l-this.x,Z=q.z+q.tx*l-this.z,e=wrap(Math.atan2(X,Z)-this.yaw);st=cl(-2*Math.sin(e)/Math.hypot(X,Z)/kmax*1.08,-1,1)}
     if(this.assist===2&&!inp.free){const m=.86;let vm=1e3;for(let q=2;q<150;q+=6)vm=Math.min(vm,Math.sqrt((T.at(pr.s+q).v*m)**2+2*8.4*q));if(sp>vm){th=0;br=Math.max(br,cl((sp-vm)*.4,0,1))}}
@@ -17,7 +17,7 @@ export class Player{
     const back=st===0||Math.sign(st)!==Math.sign(this.st);this.st+=cl(st-this.st,-1,1)*Math.min(1,dt*(this.assist===2?14:back?13:8.2));
     const want=cl(this.st,-1,1)*kmax;
     const hb=inp.hb&&sp>5;this.drift+=((hb?1:0)-this.drift)*Math.min(1,dt*(hb?7:2.4));const D=this.drift;
-    const rt=this.u*want*(1+.55*D);this.r+=(rt-this.r)*Math.min(1,dt*(11-5*D));this.yaw=wrap(this.yaw-this.r*dt);
+    const rt=this.u*want*(1+(sp<15?1.5:.6)*D);this.r+=(rt-this.r)*Math.min(1,dt*(11-5*D));this.yaw=wrap(this.yaw-this.r*dt);
     // the body carries a little sideways; the handbrake lets go of it
     this.v+=-this.u*this.r*dt*(.075+.8*D);this.v*=Math.exp(-dt*(7.5-6*D));this.v=cl(this.v,-sp*.62,sp*.62);
     let fx=0;const rev=this.u<.7&&br>.5&&th<.1;if(rev)this.br=0;const f=Math.max(0,1-Math.pow(sp/(E.top*(1-.3*this.dmg)),3));if(this.th>0)fx+=(1-.42*this.dmg)*Math.min(E.cap,E.K/Math.max(4,sp)*2.0)*f*this.th*(this.shift>0?.35:1);if(this.br>0&&!rev)fx-=Math.sign(this.u)*Math.min(Math.abs(this.u)/dt,(this.wet?9.4:10.8)*this.br);if(rev&&this.u>-11)fx-=4.6;
@@ -30,7 +30,7 @@ export class Player{
     const q=T.project(this.x,this.z,this.i),rel=wrap(this.yaw-Math.atan2(q.tx,q.tz)),ext=Math.abs(Math.cos(rel))*.96+Math.abs(Math.sin(rel))*2.2,lim=T.hw+.93-ext;
     if(Math.abs(q.l)>lim){const sg=Math.sign(q.l),ex=Math.abs(q.l)-lim,nx=q.tz*sg,nz=-q.tx*sg;this.x+=nx*ex;this.z+=nz*ex;const vn=this.vx*nx+this.vz*nz;if(vn<0){const vt=this.vx*q.tx+this.vz*q.tz,imp=-vn,f2=vt*(1-Math.min(.35,imp*.02)-dt*.18);this.vx=q.tx*f2+nx*imp*.2;this.vz=q.tz*f2+nz*imp*.2;const s2=Math.sin(this.yaw),c2=Math.cos(this.yaw);this.u=this.vx*s2+this.vz*c2;this.v=(-this.vx*c2+this.vz*s2)*.5;
       // the corner that hit is pushed round; away from the wall you keep full control
-      const nose=Math.abs(Math.sin(rel))>.02?Math.sign(Math.sin(rel)*Math.cos(rel)):0;this.yaw=wrap(this.yaw-nose*Math.min(Math.abs(Math.asin(Math.sin(rel))),dt*Math.min(5,sp*.22)+Math.min(.22,imp*.012)));this.r*=.6;
+      const nose=Math.abs(Math.sin(rel))>.02?Math.sign(Math.sin(rel)*Math.cos(rel)):0;this.yaw=wrap(this.yaw-nose*Math.min(Math.abs(Math.asin(Math.sin(rel))),dt*Math.min(4,Math.max(0,sp-7)*.2)+Math.min(.2,Math.max(0,imp-2)*.012)));this.r*=.6;
       if(imp>1.2){this.hit=Math.max(this.hit,imp);const f=Math.cos(rel)*(-sg),lx=nx*-1,lz=nz*-1;this.hurt(imp,lx,lz)}this.scrape=.12}}
     this.scrape=Math.max(0,this.scrape-dt);
     const rp=g=>S.red*.985*sp/E.top*GEARS[g]/GEARS[6];this.shift=Math.max(0,this.shift-dt);let rpm=rp(this.gear);if(this.shift<=0){if(rpm>S.red*.965&&this.gear<6&&this.th>.3){this.gear++;this.shift=.16}else if(this.gear>0&&rpm<S.red*(this.th>.6?.58:.42)){this.gear--;this.shift=.09}}rpm=rp(this.gear);const spin=sp<9&&this.th>.4?S.red*.5*(1-sp/9):0;this.rpm+=(Math.max(S.idle,rpm,spin)-this.rpm)*Math.min(1,dt*(this.shift>0?20:14));

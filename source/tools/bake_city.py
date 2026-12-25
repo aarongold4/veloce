@@ -357,8 +357,10 @@ else:
         kx=(int(x//15),int(y//15))
         if any((kx[0]+u,kx[1]+v) in grid_ for u in(-1,0,1) for v in(-1,0,1)) and rng.random()<.94:continue
         if kx in grid_:continue
-        grid_[kx]=1;t_=1 if rng.random()<.7 else 2;sc=rng.uniform(1.5,2.5);yaw=math.atan2(-a_,-b_)
-        cl.append([t_,round(float(x),2),round(float(h_-PC[t_][2]*sc*.42),2),round(float(y),2),round(yaw+rng.uniform(-.2,.2),3),round(sc,3),round(sc*rng.uniform(.9,1.3),3)]);extra+=1
+        t_=1 if rng.random()<.7 else 2;sc=rng.uniform(1.5,2.5);ph=PC[t_][2]*sc*1.1;up=float(TH([x+a_/s_*9],[y+b_/s_*9])[0])
+        if up<h_+ph*.5:continue
+        grid_[kx]=1;yaw=math.atan2(-a_,-b_)
+        cl.append([t_,round(float(x),2),round(float(h_-ph*.55),2),round(float(y),2),round(yaw+rng.uniform(-.2,.2),3),round(sc,3),round(sc*rng.uniform(.9,1.3),3)]);extra+=1
     print('extra rock',extra)
     out['cliffs']=dict(names=[c_[0] for c_ in PC],p=cl);print('cliff pieces',len(cl))
 xs=np.array([t[0] for t in tr]);ys=np.array([t[1] for t in tr]);hs=TH(xs,ys)
