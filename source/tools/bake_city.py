@@ -217,7 +217,7 @@ if k in('tyo','tlv'):
             if T.query([x,y])[0]<HW+2.6 or sample(bd,x,y)<2.2 or sample(sea,x,y)>0:continue
             tr.append((x,y,0 if k=='tyo' else 1))
     ys,xs=np.where((gm>0)&(bd>4))
-    for j in rng.sample(range(len(ys)),min(len(ys),4500)):
+    for j in rng.sample(range(len(ys)),min(len(ys),4500 if k=='tyo' else 900)):
         x,y=xs[j]*res+gx0,ys[j]*res+gy0;d=T.query([x,y])[0]
         if d<HW+5 or d>300 or sample(sea,x,y)>0:continue
         if any(abs(x-a)+abs(y-b)<7 for a,b,_ in tr[-1200:]):continue

@@ -10,7 +10,7 @@ export const CARS=[
   {id:'rx7',name:'RX-7 Tuned',tag:'Rotary drift weapon',hp:520,mass:1230,top:300,grip:1.0,drive:'RWD',eng:'rotary',idle:1200,red:9200,def:{color:'#d4141c',finish:'candy',livery:'kaido',accent:'#ffffff',rim:'#f2f2f2',cal:'#ffd400'}},
   {id:'falco',name:'Verona Falco R',tag:'Naturally aspirated V10',hp:702,mass:1430,top:335,grip:1.14,drive:'RWD',eng:'v10',idle:1000,red:8850,def:{color:'#ff7a00',finish:'gloss',livery:'none',accent:'#101114',rim:'#1b1c1f',cal:'#ffd400'}},
   {id:'strale',name:'Verona Strale 82',tag:'Analogue 80s wedge',hp:362,mass:1150,top:278,grip:.98,drive:'RWD',eng:'v6',idle:900,red:7200,def:{color:'#f4efe4',finish:'gloss',livery:'riviera',accent:'#e4572e',rim:'#c9a45c',cal:'#c01818'}},
-  {id:'concept',name:'Khronos Concept',tag:'Electric-hybrid prototype',hp:860,mass:1510,top:345,grip:1.12,drive:'AWD',eng:'ev',idle:700,red:11000,def:{color:'#7a5cff',finish:'chameleon',livery:'none',accent:'#0c0d10',rim:'#9da3ab',cal:'#13e0c3'}},
+  {id:'concept',name:'Concept GT',tag:'Electric-hybrid prototype',hp:860,mass:1510,top:345,grip:1.12,drive:'AWD',eng:'ev',idle:700,red:11000,def:{color:'#7a5cff',finish:'chameleon',livery:'none',accent:'#0c0d10',rim:'#9da3ab',cal:'#13e0c3'}},
 ];
 const cache=new Map();
 export function loadCarData(id,lod){

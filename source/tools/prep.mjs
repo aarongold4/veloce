@@ -18,7 +18,7 @@ const C={
   wheel:/pCylinder|polySurface1(55|59|60|61)_|group24[347]|group14_|pPipe/},
  p911:{name:'911 Carrera 4S',len:4.49,budget:[150e3,34e3],
   map:{window:'glass',plastic:'trim',paint:'paint',full_black:'interior',silver:'chrome',rubber:'rubber','Material.001':'caliper',Material:'skip',lights:'head',glass:'skip',tex_shiny:'tail',logo:'skip',license:'plate',coat:'skip'},
-  node:[[/Cylinder\.00\d_0/,'rim'],[/Cylinder\.00\d_1/,'disc'],[/bumper_front\.009/,'skip'],[/boot\.003/,'chrome'],[/bumper_front\.001_[02]/,'trim'],[/bumper_front\.003_0/,'trim'],[/bumper_front\.004_0/,'housing']],
+  node:[[/Cylinder\.00\d_0/,'rim'],[/Cylinder\.00\d_1/,'disc'],[/bumper_front\.009/,'skip'],[/boot\.003/,'gloss'],[/bumper_front\.001_[02]/,'trim'],[/bumper_front\.003_0/,'trim'],[/bumper_front\.004_0/,'housing']],
   wheel:/Cylinder\.00/},
  concept:{name:'Khronos Concept',len:4.55,budget:[130e3,34e3],
   map:{Mechanical:'trim',Glass:'glass','':'trim','Interior 1':'interior','Interior 3 Carmine':'interior',Floormat:'interior',Hardware:'chrome','Interior 2':'interior',Dashboard:'interior',License:'plate','Paint 2 Carmine':'paint2','Paint 1 Carmine':'paint',Signallight:'amber',Brakelight:'tail',Headlight:'head',Mirror:'chrome',Brake:'caliper',Disc:'disc','Panel Sides':'interior',Tireside:'rubber',Tiretread:'rubber',Rim2:'chrome',Rim1:'rim'},

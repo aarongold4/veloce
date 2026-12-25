@@ -3,8 +3,8 @@ import * as T from 'three';import {HDRLoader} from 'three/addons/loaders/HDRLoad
 import {G,patch,tex,pbr,arrayTex,img,sky} from './gfx.js';import {Track} from './track.js';
 export const CITY={
   tyo:{name:'Tokyo',sub:'Shiba · Toranomon',laps:3,sunAz:2.2,sunEl:.6,sun:[.5,.62,1],sunI:.18,env:.34,fogA:[.018,.028,.055],fogB:[.03,.045,.08],fogD:.0011,fogH:.004,wet:1,night:1,sky:{M:3,gain:[.16,.2,.34],haze:7,hz:.9},skyU:.6001,exposure:1.2,bloom:.2},
-  tlv:{name:'Tel Aviv',sub:'Promenade · White City',laps:3,sunAz:Math.PI-.22,sunEl:.13,sun:[1,.47,.17],sunI:8,env:.8,fogA:[.36,.3,.36],fogB:[1.0,.42,.14],fogD:.00036,fogH:.006,wet:0,night:0,sky:{M:6,gain:[1.02,.84,.86],haze:8,hz:.62,disc:30},skyU:.6047,exposure:.86,bloom:.2},
-  ama:{name:'Amalfi Coast',sub:'Conca dei Marini · Amalfi',laps:1,sunAz:1.95,sunEl:.7,sun:[1,.93,.8],sunI:4.4,env:.8,fogA:[.42,.55,.74],fogB:[.8,.78,.72],fogD:.00013,fogH:.0016,wet:0,night:0,sky:{M:4,gain:[1,1,1],haze:9,hz:.6},skyU:.595,exposure:1.12,bloom:.1},
+  tlv:{name:'Tel Aviv',sub:'Promenade · White City',laps:3,sunAz:Math.PI-.22,sunEl:.13,sun:[1,.47,.17],sunI:8,env:.8,fogA:[.36,.3,.36],fogB:[.95,.4,.14],fogD:.00022,fogH:.006,wet:0,night:0,sky:{M:6,gain:[1.02,.84,.86],haze:8,hz:.62,disc:30},skyU:.6047,exposure:.88,bloom:.16,thr:5},
+  ama:{name:'Amalfi Coast',sub:'Conca dei Marini · Amalfi',laps:1,sunAz:1.95,sunEl:.7,sun:[1,.93,.8],sunI:4.4,env:.8,fogA:[.42,.55,.74],fogB:[.8,.78,.72],fogD:.00013,fogH:.0016,wet:0,night:0,sky:{M:4,gain:[1,1,1],haze:9,hz:.6},skyU:.595,exposure:1.12,bloom:.1,thr:3.5},
 };
 const V=(...a)=>new T.Vector3(...a);
 const rnd=(()=>{let s=9;return ()=>(s=(s*16807)%2147483647)/2147483647})();
