@@ -1,0 +1,10 @@
+// Bakes how much sky each patch of road can see beneath and around every car: tyres, sills and floor included.
+import fs from 'fs';import * as T from 'three';import {MeshoptDecoder} from 'meshoptimizer';import {MeshBVH} from 'three-mesh-bvh';import sharp from 'sharp';await MeshoptDecoder.ready;
+const ids=['hyper','gtr','p911','rx7','falco','strale','concept'],W=112,H=208,X=1.75,Z=3.25,N=180;const out=Buffer.alloc(W*H*ids.length);
+for(const [q,id] of ids.entries()){const b=fs.readFileSync(`../veloce/a/cars/${id}1.bin`),hl=b.readUInt32LE(0),h=JSON.parse(b.subarray(4,4+hl)),o=4+hl,P=[];
+ const get=k=>{const m=h.m.find(m=>m.k===k);const v=new Uint8Array(m.n*16);MeshoptDecoder.decodeVertexBuffer(v,m.n,16,b.subarray(o+m.v[0],o+m.v[0]+m.v[1]));const x=new Uint8Array(m.i*4);MeshoptDecoder.decodeIndexBuffer(x,m.i,4,b.subarray(o+m.x[0],o+m.x[0]+m.x[1]));const s=new Int16Array(v.buffer);return [...new Uint32Array(x.buffer)].flatMap(i=>[s[i*8]/32767*m.s,s[i*8+1]/32767*m.s,s[i*8+2]/32767*m.s])};
+ for(const k of ['body','glass'])for(const v of get(k))P.push(v);const w=get('wheel');for(const c of h.wheels){const s=c.x<0?-1:1;for(let i=0;i<w.length;i+=3)P.push(c.x+s*w[i],c.y+w[i+1]-.01,c.z+s*w[i+2])}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));const bv=new MeshBVH(g),r=new T.Ray();const dir=[...Array(N)].map((_,i)=>{const u=(i+.5)/N,a=i*2.399963,s=Math.sqrt(u);return [s*Math.cos(a),Math.sqrt(1-u),s*Math.sin(a)]});
+ for(let j=0;j<H;j++)for(let i=0;i<W;i++){let s=0;const x=((i+.5)/W*2-1)*X,z=((j+.5)/H*2-1)*Z;for(const d of dir){r.origin.set(x,.004,z);r.direction.set(...d);if(!bv.raycastFirst(r,2,0,8))s++}out[(q*H+j)*W+i]=Math.round(255*s/N)}
+ let lo=0;for(const c of h.wheels){const i=Math.floor((c.x/X+1)/2*W),j=Math.floor((c.z/Z+1)/2*H);lo+=out[(q*H+j)*W+i]}console.log(id,'under tyres',lo/4,'centre',out[(q*H+H/2)*W+W/2],'edge',out[(q*H+H/2)*W+2],h.wheels.map(w=>(w.y-w.r).toFixed(3)).join())}
+const im=sharp(out,{raw:{width:W,height:H*ids.length,channels:1}}).blur(.7);await im.clone().webp({quality:92}).toFile('../veloce/a/t/contact.webp');await im.png().toFile('shots/contact.png');

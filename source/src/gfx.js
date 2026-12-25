@@ -32,3 +32,6 @@ export function sky(t,o){const m=new T.ShaderMaterial({side:T.BackSide,depthWrit
   fragmentShader:`varying vec3 d;uniform sampler2D t;uniform float rot,M,uFogD;uniform vec3 gain,uFogA,uFogB,uSun;void main(){vec3 v=normalize(d);float e=asin(clamp(v.y,-1.,1.));float u=atan(v.z,v.x)/6.2831853+.5+rot;float vv=(1.5707963-max(e,.004))/(3.14159265*.53);vec2 uv=vec2(fract(u),1.-vv);
   vec2 dx=dFdx(vec2(u,vv)),dy=dFdy(vec2(u,vv));if(abs(dx.x)>.5)dx.x=0.;if(abs(dy.x)>.5)dy.x=0.;vec3 c=pow(textureGrad(t,uv,dx,dy).rgb,vec3(2.6))*M*gain;${o.cap?`c*=min(1.,${o.cap.toFixed(3)}/max(.0001,max(c.r,max(c.g,c.b))));`:''}float s=max(0.,dot(v,uSun));c+=uFogB*pow(s,900.)*${(o.disc||0).toFixed(1)};float h=exp(-max(v.y,0.)*${o.haze.toFixed(1)});c=mix(c,mix(uFogA,uFogB,pow(s,6.)),h*${o.hz.toFixed(2)});gl_FragColor=vec4(c,1.);}`});
   const s=new T.Mesh(new T.IcosahedronGeometry(1,5),m);s.frustumCulled=false;s.renderOrder=-10;s.scale.setScalar(5000);return s}
+
+// Where every car stands, so the road itself can darken under tyres and sills and glow behind the lamps.
+export const CARS_ON=8,GROUND={uCar:{value:Array.from({length:8},()=>new T.Vector4(1e6,1e6,0,1))},uCarB:{value:Array.from({length:8},()=>new T.Vector4())},uCon:{value:null}};
