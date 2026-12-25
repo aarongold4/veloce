@@ -6,7 +6,7 @@ export class Track{
     for(let i=0;i<n;i++){const a=I(i-2),b=I(i+2);const c=this.tx[a]*this.tz[b]-this.tz[a]*this.tx[b];this.k[i]=Math.asin(Math.max(-1,Math.min(1,c)))/((b-a+n)%n||1)/2}
     this.len=(this.loop?n:n-1)*2;this.cell=24;this.grid=new Map();for(let i=0;i<n;i++){const k=this.key(this.x[i],this.z[i]);(this.grid.get(k)||this.grid.set(k,[]).get(k)).push(i)}
     this.racing()}
-  key(x,z){return Math.floor(x/this.cell)*73856093^Math.floor(z/this.cell)*19349663}
+  key(x,z){return (Math.floor(x/this.cell)+4096)*8192+Math.floor(z/this.cell)+4096}
   // lateral offset l is positive to the driver's right
   racing(){const n=this.n,I=this.I,W=this.hw-1.7;let l=new Float32Array(n);const px=i=>this.x[i]-this.tz[i]*l[i],pz=i=>this.z[i]+this.tx[i]*l[i];
     for(const st of [24,12,6,3,1])for(let it=0;it<260;it++)for(let i=0;i<n;i++){const a=I(i-st),b=I(i+st);if(a===i||b===i)continue;const mx=(px(a)+px(b))/2-this.x[i],mz=(pz(a)+pz(b))/2-this.z[i];const t=-mx*this.tz[i]+mz*this.tx[i];l[i]+=(Math.max(-W,Math.min(W,t))-l[i])*.55}

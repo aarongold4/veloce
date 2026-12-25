@@ -159,7 +159,16 @@ if k!='tyo':
     WD={0:10.5,1:10.5,2:14.,3:26.,4:14.,5:14.,6:14.}
     def quad(a,b,ya0,yb0,y1a,y1b,u0,u1,v0,v1,layer,seed,nrm):V.append(((a[0],ya0,a[1],u0,v0),(b[0],yb0,b[1],u1,v0),(b[0],y1b,b[1],u1,v1),(a[0],ya0,a[1],u0,v0),(b[0],y1b,b[1],u1,v1),(a[0],y1a,a[1],u0,v1),nrm,layer,seed))
     dropped=0;lm=[]
-    for pg,t in B:
+    from shapely.strtree import STRtree
+    PG=[b[0].buffer(0) for b in B];TR=STRtree(PG);gone=set()
+    for i_ in sorted(range(len(PG)),key=lambda q:PG[q].area):
+        for j_ in TR.query(PG[i_]):
+            if j_!=i_ and j_ not in gone and PG[i_].intersection(PG[j_]).area>.35*PG[i_].area:gone.add(i_);break
+    print('overlapping footprints removed',len(gone),'of',len(B));keepB=[b for q,b in enumerate(B) if q not in gone]
+    PG=[b[0].buffer(0) for b in keepB];TR=STRtree(PG)
+    def blocked(x,y,own):
+        p=Point(x,y);return any(j!=own and PG[j].contains(p) for j in TR.query(p))
+    for own_,(pg,t) in enumerate(keepB):
         c=pg.centroid;d=pg.exterior.distance(line) if not pg.intersects(line) else 0
         if d>(560 if k=='tlv' else 900):continue
         if pg.intersects(cor):
@@ -201,7 +210,7 @@ if k!='tyo':
                     ang=math.atan2(nr_[0],nr_[2]);bal=bstyle<.72 and L>6
                     for i_ in range(nb):
                         t_=(i_+.5)/nb;mx,my=a[0]+(b[0]-a[0])*t_,a[1]+(b[1]-a[1])*t_
-                        if sample(bm0,mx+nr_[0]*1.7,my+nr_[2]*1.7)>0:continue
+                        if sample(bm0,mx+nr_[0]*1.7,my+nr_[2]*1.7)>0 or blocked(mx+nr_[0]*.25,my+nr_[2]*.25,own_) or blocked(mx+nr_[0]*1.2,my+nr_[2]*1.2,own_):continue
                         for f_ in range(nf):
                             if k=='tlv' and f_==0:
                                 if shop:MOD.append((mx,base,my,ang,7,seed)) if rng.random()<.5 else None
