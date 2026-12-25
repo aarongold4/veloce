@@ -1,7 +1,7 @@
 // Car loading, the single-draw car material, and wheel assembly.
 import * as T from 'three';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
-import {FINISH,liveryTexture} from './paint.js';import {patch,tex} from './gfx.js';import {addLow,useLow,lodReady} from './lod.js';import {cabin} from './cabins.js';
+import {FINISH,liveryTexture} from './paint.js';import {G as GG,patch,tex} from './gfx.js';import {addLow,useLow,lodReady} from './lod.js';import {cabin} from './cabins.js';
 
 export const CARS=[
   {id:'hyper',name:'Hyperconcept',tag:'Mid-engine hypercar',hp:1020,mass:1340,top:372,grip:1.16,drive:'AWD',eng:'v10',idle:1100,red:9000,def:{color:'#0b5cff',finish:'pearl',livery:'none',accent:'#ff5a1f',rim:'#15171a',cal:'#ff5a1f'}},
@@ -31,9 +31,9 @@ export function loadCarData(id,lod){
 const N=19;
 // role: colour, metalness, roughness, clearcoat
 const base=[[0,0,0,0,.3,1],[0,0,0,0,.3,1],[.012,.012,.014,.35,.36,1],[.006,.006,.007,.1,.12,1],[.016,.016,.018,0,.62,0],[.011,.011,.012,0,.86,0],[.1,.1,.11,.92,.24,.4],[.78,.79,.8,1,.09,0],[.36,.35,.34,.95,.38,0],[.6,.02,.02,.2,.32,1],[.004,.005,.006,0,.03,0],[.9,.93,1,.1,.1,1],[.35,.004,.006,.0,.12,1],[.2,.004,.006,.2,.12,1],[.018,.017,.017,0,.72,0],[.45,.46,.48,1,.16,0],[.9,.32,.03,0,.2,1],[.8,.8,.78,0,.4,.6],[.02,.02,.02,0,.4,0]];
-const VDECL=`uniform float uRimR,uTyH;attribute vec2 fin;varying vec3 vObj;varying vec3 vON;varying float vAO;flat varying int vRole;
+const VDECL=`varying vec3 vW2;uniform float uRimR,uTyH;attribute vec2 fin;varying vec3 vObj;varying vec3 vON;varying float vAO;flat varying int vRole;
 `;
-const FDECL=`uniform float uSp,uBlur,uRimR,uDirt,uTyH;uniform sampler2D uTy;uniform vec4 uIn;uniform vec3 uCol[${N}];uniform vec4 uMR[${N}];uniform sampler2D uLiv;uniform vec3 uMin,uSpan;uniform vec4 uPaint;uniform vec3 uShift;uniform float uFlop,uBrake,uHead,uCarbonBody,uLivOn;uniform vec3 uGlow;uniform samplerCube uProbe;uniform float uProbeOn;uniform vec2 uYaw;
+const FDECL=`uniform sampler2D uRear;uniform mat4 uRearM;uniform float uRearOn;uniform vec3 uMc[3];uniform vec4 uMn[3];varying vec3 vW2;uniform float uSp,uBlur,uRimR,uDirt,uTyH;uniform sampler2D uTy;uniform vec4 uIn;uniform vec3 uCol[${N}];uniform vec4 uMR[${N}];uniform sampler2D uLiv;uniform vec3 uMin,uSpan;uniform vec4 uPaint;uniform vec3 uShift;uniform float uFlop,uBrake,uHead,uCarbonBody,uLivOn;uniform vec3 uGlow;uniform samplerCube uProbe;uniform float uProbeOn;uniform vec2 uYaw;
 vec3 probe(vec3 d,float r){d=vec3(d.x*uYaw.y-d.z*uYaw.x,d.y,d.x*uYaw.x+d.z*uYaw.y);return textureLod(uProbe,vec3(-d.x,d.yz),r*7.).rgb;}
 varying vec3 vObj;varying vec3 vON;varying float vAO;flat varying int vRole;
 float h31(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
@@ -60,7 +60,7 @@ function dentable(m,d,body){const p=m.onBeforeCompile,k=m.customProgramCacheKey(
       if(bent>.01&&(R<=4||R==11||R==12||R==13||R==16)){float sc=dn(vObj*vec3(9.,60.,7.)),pt=dn(vObj*23.);raw=smoothstep(.62,.74,bent*.75+sc*.3+pt*.12);float gr=smoothstep(.35,.9,bent)*(.4+.6*pt);
         if(R<=3){rc=mix(rc,vec3(.17,.17,.175)*(.5+.9*pt),raw*.9);mr.x=mix(mr.x,.75,raw);mr.y=mix(mr.y,.5,max(raw,gr*.5));mr.z*=1.-max(raw,gr*.6);}rc*=1.-gr*.55;if(R>=11){rc=mix(rc,vec3(.02),smoothstep(.3,.6,bent));}}
       diffuseColor.rgb=rc;`).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
-      if(bent>.01){float e=.012;vec3 q=vObj*7.;float n0=dn(q);vec3 g=vec3(dn(q+vec3(e*7.,0,0))-n0,dn(q+vec3(0,e*7.,0))-n0,dn(q+vec3(0,0,e*7.))-n0)/e;normal=normalize(normal-(normalMatrix2(g))*.05*bent);}`).replace('void main() {','uniform mat4 modelViewMatrix;vec3 normalMatrix2(vec3 g){return mat3(modelViewMatrix)*g;}\nvoid main() {').replace('vec3(1.,.96,.9)*uHead*5.','vec3(1.,.96,.9)*uHead*5.*(1.-smoothstep(.3,.5,bent))').replace('(.35*uHead+.2+uBrake*2.3)','(.35*uHead+.2+uBrake*2.3)*(1.-.9*smoothstep(.3,.55,bent))');
+      if(bent>.01){float e=.012;vec3 q=vObj*7.;float n0=dn(q);vec3 g=vec3(dn(q+vec3(e*7.,0,0))-n0,dn(q+vec3(0,e*7.,0))-n0,dn(q+vec3(0,0,e*7.))-n0)/e;normal=normalize(normal-(normalMatrix2(g))*.05*bent);}`).replace('void main() {','uniform mat4 modelViewMatrix;vec3 normalMatrix2(vec3 g){return mat3(modelViewMatrix)*g;}\nvoid main() {').replace('vec3(1.,.96,.9)*(uIn.w>.5?.12:1.)*uHead*5.','vec3(1.,.96,.9)*(uIn.w>.5?.12:1.)*uHead*5.*(1.-smoothstep(.3,.5,bent))').replace('(.35*uHead+.2+uBrake*2.3)','(.35*uHead+.2+uBrake*2.3)*(1.-.9*smoothstep(.3,.55,bent))');
   else s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`${pre}if(bent>.15){vec2 u=vObj.zx*9.+vObj.y*7.;vec2 c=floor(u);float m1=9.,m2=9.;for(int j=-1;j<2;j++)for(int i=-1;i<2;i++){vec2 b=vec2(i,j);vec2 o=vec2(dh(vec3(c+b,1.)),dh(vec3(c+b,2.)));float l=length(b+o-fract(u));if(l<m1){m2=m1;m1=l;}else m2=min(m2,l);}float ck=smoothstep(.09,.0,m2-m1)*smoothstep(.15,.45,bent);outgoingLight=mix(outgoingLight,vec3(.42),ck*.75);diffuseColor.a=mix(diffuseColor.a,1.,ck);}
 #include <opaque_fragment>`)};
   m.customProgramCacheKey=()=>k+'dent';return m}
@@ -75,9 +75,9 @@ export const PROBE={t:{value:null},on:{value:0}};let blank;
 export function carMaterial(lod,still){
   const m=new T.MeshPhysicalMaterial({side:T.DoubleSide,clearcoat:1,clearcoatRoughness:.03,roughness:.3,metalness:.5,envMapIntensity:1});
   blank??=(()=>{const t=new T.DataTexture(new Uint8Array(4),1,1);t.needsUpdate=true;return t})();
-  const u=m.userData.u={uCol:{value:base.map(b=>new T.Vector3(b[0],b[1],b[2]))},uMR:{value:base.map(b=>new T.Vector4(b[3],b[4],b[5],0))},uLiv:{value:blank},uMin:{value:new T.Vector3()},uSpan:{value:new T.Vector3(1,1,1)},uPaint:{value:new T.Vector4()},uShift:{value:new T.Vector3()},uFlop:{value:0},uBrake:{value:0},uHead:{value:1},uCarbonBody:{value:0},uGlow:{value:new T.Vector3()},uLivOn:{value:0},uYaw:{value:new T.Vector2(0,1)},uIn:{value:new T.Vector4(0,0,0,0)},uSp:{value:0},uBlur:{value:0},uRimR:{value:0},uTyH:{value:.1},uDirt:{value:0},uTy:{value:tyreText()},uProbe:still?{value:null}:PROBE.t,uProbeOn:still?{value:0}:PROBE.on};
+  const u=m.userData.u={uCol:{value:base.map(b=>new T.Vector3(b[0],b[1],b[2]))},uMR:{value:base.map(b=>new T.Vector4(b[3],b[4],b[5],0))},uLiv:{value:blank},uMin:{value:new T.Vector3()},uSpan:{value:new T.Vector3(1,1,1)},uPaint:{value:new T.Vector4()},uShift:{value:new T.Vector3()},uFlop:{value:0},uBrake:{value:0},uHead:{value:1},uCarbonBody:{value:0},uGlow:{value:new T.Vector3()},uLivOn:{value:0},uYaw:{value:new T.Vector2(0,1)},uIn:{value:new T.Vector4(0,0,0,0)},uSp:{value:0},uBlur:{value:0},uRimR:{value:0},uTyH:{value:.1},uDirt:{value:0},uTy:{value:tyreText()},uRear:GG.uRear,uRearM:GG.uRearM,uRearOn:GG.uRearOn,uMc:GG.uMc,uMn:GG.uMn,uProbe:still?{value:null}:PROBE.t,uProbeOn:still?{value:0}:PROBE.on};
   m.onBeforeCompile=s=>{Object.assign(s.uniforms,u);
-    s.vertexShader=VDECL+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvObj=position;vON=normal;vRole=int(fin.x+.5);vAO=fin.y/255.;if(uRimR>0.&&vRole==5){vec3 dn=normalize(transpose(mat3(modelMatrix))*vec3(0.,-1.,0.));float R0=uRimR+uTyH,sq=.011,h=dot(position.yz,dn.yz),lim=R0-sq,rr=length(position.yz);float near=smoothstep(R0*.80,R0*.985,h);float mid=clamp((rr-uRimR)/uTyH,0.,1.);transformed.x+=sign(position.x)*near*.017*sin(mid*3.1416)*step(.045,abs(position.x));if(h>lim)transformed.yz-=dn.yz*(h-lim);}');
+    s.vertexShader=VDECL+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvObj=position;vW2=(modelMatrix*vec4(position,1.)).xyz;vON=normal;vRole=int(fin.x+.5);vAO=fin.y/255.;if(uRimR>0.&&vRole==5){vec3 dn=normalize(transpose(mat3(modelMatrix))*vec3(0.,-1.,0.));float R0=uRimR+uTyH,sq=.011,h=dot(position.yz,dn.yz),lim=R0-sq,rr=length(position.yz);float near=smoothstep(R0*.80,R0*.985,h);float mid=clamp((rr-uRimR)/uTyH,0.,1.);transformed.x+=sign(position.x)*near*.017*sin(mid*3.1416)*step(.045,abs(position.x));if(h>lim)transformed.yz-=dn.yz*(h-lim);}');
     s.fragmentShader=FDECL+s.fragmentShader
      .replace('#include <color_fragment>',`
       int R=vRole;vec3 rc=uCol[R];vec4 mr=uMR[R];float ccR=.03;vec3 oN=normalize(vON);float isP=R==0?1.:0.;float fl=0.;
@@ -96,20 +96,20 @@ export function carMaterial(lod,still){
      .replace('#include <metalnessmap_fragment>','float metalnessFactor=mr.x;')
      .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
       float nv=clamp(dot(normal,normalize(vViewPosition)),0.,1.);
-      if(R<=1&&uPaint.z>0.){float px=length(fwidth(vObj));float a=uPaint.z*smoothstep(.006,.0004,px);vec3 c=floor(vObj*900.);normal=normalize(normal+h33(c)*a*.22);sparkle=a;}
+      if(R<=1&&uPaint.z>0.){float px=length(fwidth(vObj));float a=uPaint.z*smoothstep(.006,.0004,px);vec3 c=floor(vObj*900.);vec3 c2=floor(vObj*310.);normal=normalize(normal+h33(c)*a*.20+h33(c2)*uPaint.z*.075*smoothstep(.0035,.0004,px));sparkle=a;}
       if(R<=1&&isP>.01){float f=pow(1.-nv,1.6);diffuseColor.rgb=mix(diffuseColor.rgb,uShift,clamp(f*uFlop,0.,1.)*isP);diffuseColor.rgb*=mix(1.,.72+.5*nv,min(1.,uPaint.z));}`)
      .replace('#include <emissivemap_fragment>',`
-      if(R==11)totalEmissiveRadiance+=vec3(1.,.96,.9)*(uIn.w>.5?.12:1.)*uHead*5.;
+      if(R==11)totalEmissiveRadiance+=vec3(1.,.96,.9)*(uIn.w>.5?.12:1.)*uHead*5.*mix(1.,.30+1.5*smoothstep(.46,.20,length(fract(vec2(vObj.x*62.,vObj.y*62.+.5*mod(floor(vObj.x*62.),2.)))-.5)),smoothstep(.006,.0015,length(fwidth(vObj))));
       if(R==12)totalEmissiveRadiance+=vec3(1.,.012,.006)*(.72+.42*pow(.5+.5*cos(vObj.x*700.),2.)*(1.-smoothstep(.0015,.005,length(fwidth(vObj)))))*(.35*uHead+.2+uBrake*2.3);
       if(R==13)totalEmissiveRadiance+=vec3(1.,.006,.004)*uBrake*.6;
       if(R==18)totalEmissiveRadiance+=uGlow*2.2;`)
      .replace('#include <lights_physical_fragment>',`#include <lights_physical_fragment>
       material.clearcoat=mr.z;material.clearcoatRoughness=clamp(ccR+geometryRoughness,.08,1.);`)
      .replace('#include <lights_fragment_maps>',`#include <lights_fragment_maps>
-      if(uProbeOn>.5){vec3 wr=inverseTransformDirection(reflect(-geometryViewDir,geometryNormal),viewMatrix),wc=inverseTransformDirection(reflect(-geometryViewDir,geometryClearcoatNormal),viewMatrix);radiance=probe(wr,material.roughness);vec3 cr=probe(wc,ccR*1.6);float nr=5.*uNight*(1.-smoothstep(1.6,3.4,length(vViewPosition)));cr/=1.+cr*nr;radiance/=1.+radiance*nr;clearcoatRadiance=cr*(1.35+.8*smoothstep(.6,2.5,max(cr.r,max(cr.g,cr.b))));}`)
-     .replace('#include <opaque_fragment>',`if(uIn.w>.5&&vRole==7&&abs(vObj.x)>.78&&uProbeOn>.5){vec3 mn=dot(normal,vViewPosition)<0.?-normal:normal;outgoingLight=probe(inverseTransformDirection(reflect(-normalize(vViewPosition),mn),viewMatrix),0.)*.85;}
+      if(uProbeOn>.5){vec3 wr=inverseTransformDirection(reflect(-geometryViewDir,geometryNormal),viewMatrix),wc=inverseTransformDirection(reflect(-geometryViewDir,geometryClearcoatNormal),viewMatrix);radiance=probe(wr,material.roughness);if(vRole<=1){float pk=smoothstep(.0045,.0008,length(fwidth(vObj)));wc+=pk*.011*(vec3(fbm(vObj.zy*62.),fbm(vObj.xz*62.+3.),fbm(vObj.yx*62.+7.))-.47);}vec3 cr=probe(wc,ccR*1.6);float nr=5.*uNight*(1.-smoothstep(1.6,3.4,length(vViewPosition)));cr/=1.+cr*nr;radiance/=1.+radiance*nr;clearcoatRadiance=cr*(1.35+.8*smoothstep(.6,2.5,max(cr.r,max(cr.g,cr.b))));}`)
+     .replace('#include <opaque_fragment>',`if(uIn.w>.5&&vRole==7&&abs(vObj.x)>.78&&uProbeOn>.5){vec3 mn=dot(normal,vViewPosition)<0.?-normal:normal;outgoingLight=probe(inverseTransformDirection(reflect(-normalize(vViewPosition),mn),viewMatrix),0.)*.85;{int mk=distance(vW2,uMc[2])<distance(vW2,uMc[1])?2:1;if(distance(vW2,uMc[mk])<.2){vec3 rr0=reflect(normalize(vW2-cameraPosition),normalize(uMn[mk].xyz+(vW2-uMc[mk])*uMn[mk].w));vec4 rq=uRearM*vec4(rr0,0.);vec2 ru=rq.xy/max(rq.w,1e-4)*.5+.5;vec2 re=min(ru,1.-ru);outgoingLight=mix(outgoingLight,texture2D(uRear,clamp(ru,.002,.998)).rgb*.86,uRearOn*step(.001,rq.w)*smoothstep(-.02,.05,min(re.x,re.y)));}}}
 #include <opaque_fragment>`)
-     .replace('#include <aomap_fragment>',`float ao=vAO;reflectedLight.indirectDiffuse*=ao;float so=clamp(pow(nv+ao,exp2(-16.*material.roughness-1.))-1.+ao,0.,1.);reflectedLight.indirectSpecular*=mix(so,1.,.12);reflectedLight.directDiffuse*=mix(.55,1.,ao);if(uNight>.5)reflectedLight.directDiffuse=reflectedLight.directDiffuse/(1.+dot(reflectedLight.directDiffuse,vec3(.33))*1.3);clearcoatSpecularDirect=min(clearcoatSpecularDirect,vec3(mix(3.,1.2,uNight)));reflectedLight.directSpecular=min(reflectedLight.directSpecular,vec3(mix(3.,.9,uNight)));clearcoatSpecularIndirect*=clamp(ao*1.25-.05,0.,1.);`);
+     .replace('#include <aomap_fragment>',`float ao=vRole<=4?pow(vAO,1.35):vAO;reflectedLight.indirectDiffuse*=ao;float so=clamp(pow(nv+ao,exp2(-16.*material.roughness-1.))-1.+ao,0.,1.);reflectedLight.indirectSpecular*=mix(so,1.,.12);reflectedLight.directDiffuse*=mix(.55,1.,ao);if(uNight>.5)reflectedLight.directDiffuse=reflectedLight.directDiffuse/(1.+dot(reflectedLight.directDiffuse,vec3(.33))*1.3);clearcoatSpecularDirect=min(clearcoatSpecularDirect,vec3(mix(3.,1.2,uNight)));reflectedLight.directSpecular=min(reflectedLight.directSpecular,vec3(mix(3.,.9,uNight)));clearcoatSpecularIndirect*=clamp(ao*1.25-.05,0.,1.);`);
   };
   m.customProgramCacheKey=()=>'car';
   return m}
