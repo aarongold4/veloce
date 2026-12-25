@@ -28,3 +28,4 @@ h1,.big{font:italic 800 clamp(56px,10.5vw,148px)/.84 'Barlow Condensed';letter-s
 #cred{position:absolute;left:clamp(190px,calc(4vw + 130px),230px);top:32px;color:var(--mut);font-size:17px}
 
 #dmg{position:absolute;right:270px;bottom:34px;font:700 17px 'Barlow Condensed',sans-serif;color:#f4f2ec;text-shadow:0 1px 4px #000a}#dmg i{display:block;width:120px;height:6px;margin-bottom:5px;background:linear-gradient(90deg,#ff8a1c var(--d,0%),#0008 var(--d,0%))}#dmg.bad i{background:linear-gradient(90deg,#ff2d18 var(--d,0%),#0008 var(--d,0%))}#dmg b{font-weight:700}#dmg[hidden]{display:none}@media(max-width:700px){#dmg{right:auto;left:20px;bottom:auto;top:96px}}
+body.driver .sp,body.driver #dmg{display:none}

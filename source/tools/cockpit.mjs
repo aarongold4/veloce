@@ -1,0 +1,8 @@
+import {NodeIO} from '@gltf-transform/core';import {ALL_EXTENSIONS} from '@gltf-transform/extensions';import {weld,simplify,textureCompress,meshopt,dedup,prune,flatten} from '@gltf-transform/functions';import {MeshoptSimplifier,MeshoptEncoder,MeshoptDecoder} from 'meshoptimizer';import sharp from 'sharp';import fs from 'fs';import draco3d from 'draco3dgltf';
+await MeshoptSimplifier.ready;await MeshoptEncoder.ready;const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.encoder':MeshoptEncoder,'meshopt.decoder':MeshoptDecoder,'draco3d.decoder':await draco3d.createDecoderModule()});
+const d=await io.read('cars/concept.glb');const keep=/^Interior|^BodyWindshieldGasket|^BodyHood|^BodyPillars|^BodyRoofPanel|^BodyDoor.(Color|Window|Mirror)|^BodyWindshieldWipersBase/;
+for(const n of d.getRoot().listNodes()){const m=n.getMesh();if(m&&!keep.test(n.getName()))n.setMesh(null);if(n.getMesh())for(const p of n.getMesh().listPrimitives())if(p.getMaterial()?.getName()==='Glass')p.dispose()}
+for(const x of d.getRoot().listExtensionsUsed())if(/variants|transmission/.test(x.extensionName))x.dispose();
+const cnt=()=>{let c=0;for(const m of d.getRoot().listMeshes())for(const p of m.listPrimitives())c+=(p.getIndices()?.getCount()||0)/3;return c};
+await d.transform(prune(),weld(),simplify({simplifier:MeshoptSimplifier,ratio:.75,error:.0015}),dedup(),prune(),textureCompress({encoder:sharp,targetFormat:'webp',quality:88,resize:[1024,1024]}),meshopt({encoder:MeshoptEncoder,level:'medium'}));
+const b=await io.writeBinary(d);fs.writeFileSync('../veloce/a/m/cockpit.glb',b);console.log(cnt()|0,(b.length/1e6).toFixed(2)+'MB');

@@ -155,7 +155,7 @@ if k=='tlv':
         d,i=T.query(np.stack([np.asarray(x,float),np.asarray(y,float)],-1).reshape(-1,2));return ry[i].reshape(np.shape(x))
 # ---- extruded buildings
 if k!='tyo':
-    V=[];MOD=[];bm0=fill([list(b[0].exterior.coords) for b in B]);cnt=0;TH_={0:10.5,1:9.9,2:10.0,3:17.5,4:14.,5:14.,6:14.} # tile height per family; layers = family*3+variant, families 4+ single PBR
+    V=[];MOD=[];GREEN=[];bm0=fill([list(b[0].exterior.coords) for b in B]);cnt=0;TH_={0:10.5,1:9.9,2:10.0,3:17.5,4:14.,5:14.,6:14.} # tile height per family; layers = family*3+variant, families 4+ single PBR
     WD={0:10.5,1:10.5,2:14.,3:26.,4:14.,5:14.,6:14.}
     def quad(a,b,ya0,yb0,y1a,y1b,u0,u1,v0,v1,layer,seed,nrm):V.append(((a[0],ya0,a[1],u0,v0),(b[0],yb0,b[1],u1,v0),(b[0],y1b,b[1],u1,v1),(a[0],ya0,a[1],u0,v0),(b[0],y1b,b[1],u1,v1),(a[0],y1a,a[1],u0,v1),nrm,layer,seed))
     dropped=0;lm=[]
@@ -197,13 +197,16 @@ if k!='tyo':
         top=base+h
         if nm:lm.append((nm,round(c.x),round(c.y),round(h),round(d)))
         stucco=(k=='ama' and fam in(0,2)) or (k=='tlv' and fam==1 and d<240);shop=k=='tlv' and rng.random()<.62;bstyle=rng.random();nf=int(round(h/3.3))
+        skirt=k=='ama' and stucco and h<15 and area>60 and rng.random()<.62;hip=False
+        if skirt:
+            mr0=pg.minimum_rotated_rectangle;hip=mr0.geom_type=='Polygon' and area/mr0.area>.8 and area<460 and rng.random()<.6
         EDG=[]
         for a,b in zip(ex,np.roll(ex,-1,0)):
             L=math.dist(a,b)
             if L<.25:continue
             if k=='ama' and stucco and L>12:
                 m_=int(round(L/rng.uniform(7.5,10.5)));cu=np.concatenate([[0],np.cumsum([rng.uniform(.8,1.25) for _ in range(m_)])]);cu/=cu[-1]
-                for u0,u1 in zip(cu[:-1],cu[1:]):EDG.append((a+(b-a)*u0,a+(b-a)*u1,rng.randrange(1,251),rng.choice([0,0,.5,.9,1.3])))
+                for u0,u1 in zip(cu[:-1],cu[1:]):EDG.append((a+(b-a)*u0,a+(b-a)*u1,rng.randrange(1,251),0 if skirt else rng.choice([0,0,.5,.9,1.3])))
             else:EDG.append((a,b,seed,0))
         seed0=seed
         for a,b,seed,up_ in EDG:
@@ -215,6 +218,17 @@ if k!='tyo':
                 nb=max(1,int(round(L/(3.1 if k=='ama' else 3.7))));lay=22 if k=='ama' else (23 if shop else 24)
                 if L<2.3:nb=0
                 quad(a,b,lo,lo,top+up_,top+up_,0,nb if nb else .02,(lo-base)/3.3,(top-base+min(up_,.45))/3.3,lay,seed,nr_)
+                if d<190 and L>1.2 and top-lo>4:
+                    tx_,ty_=(b[0]-a[0])/L,(b[1]-a[1])/L
+                    def ledge(y0_,y1_,e_):
+                        a2=(a[0]+nr_[0]*e_-tx_*e_,a[1]+nr_[2]*e_-ty_*e_);b2=(b[0]+nr_[0]*e_+tx_*e_,b[1]+nr_[2]*e_+ty_*e_)
+                        quad(a2,b2,y0_,y0_,y1_,y1_,0,1,0,.05,20,seed,nr_)
+                        for yy_,up__ in((y1_,1),(y0_,-1)):V.append(((a[0],yy_,a[1],0,0),(b[0],yy_,b[1],1,0),(b2[0],yy_,b2[1],1,.1),(a[0],yy_,a[1],0,0),(b2[0],yy_,b2[1],1,.1),(a2[0],yy_,a2[1],0,.1),(0,up__,0),20,seed))
+                    if k=='ama':
+                        if not skirt:ledge(top+up_-.24,top+up_+.02,.26)
+                        if d<120 and h>6:ledge(base+3.22,base+3.36,.09)
+                    else:
+                        ledge(top-.10,top+.03,.10)
                 if nb and d<(95 if k=='ama' else 70):
                     ang=math.atan2(nr_[0],nr_[2]);bal=bstyle<.72 and L>6
                     for i_ in range(nb):
@@ -232,6 +246,10 @@ if k!='tyo':
                                 ty=(3 if bstyle<.45 else 6) if bal and (i_%2==0 or bstyle<.2) else 4
                                 if ty==4 and rng.random()<.4:MOD.append((mx+(b[0]-a[0])/L*1.25,y_,my+(b[1]-a[1])/L*1.25,ang,5,seed))
                             MOD.append((mx,y_,my,ang,ty,seed))
+                            if ty in(1,3,6) and d<60:
+                                for q_ in range(rng.choice([0,0,1,2] if k=='ama' else [0,0,0,1,2])):
+                                    oo=rng.uniform(-.85,.85) if ty==1 else rng.uniform(-1.35,1.35);nn_=.62 if ty==1 else 1.0
+                                    GREEN.append([round(float(mx+(b[0]-a[0])/L*oo+nr_[0]*nn_),2),round(float(y_+(.12 if ty==1 else .28)),2),round(float(my+(b[1]-a[1])/L*oo+nr_[2]*nn_),2),12 if k=='ama' and rng.random()<.45 else 11])
                 continue
             w=WD[fam] if fam<7 else 10;hh=TH_[fam] if fam<7 else 10;reps=max(.25,round(L/w*4)/4) if L<w*2.2 else round(L/w);uo=rng.randrange(4)/4 if reps<1 else 0
             quad(a,b,lo,lo,top,top,uo,uo+reps,(lo-base)/hh,(top-base)/hh,layer if L>1.6 else 20,seed,nr_)
@@ -244,10 +262,21 @@ if k!='tyo':
                 for _ in range(min(16,int(area/38)+1)):
                     X_,Y_=rng.uniform(bx0,bx1),rng.uniform(by0,by1)
                     if pi_.contains(Point(X_,Y_)):MOD.append((X_,top-.7,Y_,2.9+rng.uniform(-.12,.12),8 if rng.random()<.72 else 9,seed))
+        # sloping tiled eaves round larger houses
+        if skirt and not hip:
+            for a,b in zip(ex,np.roll(ex,-1,0)):
+                L=math.dist(a,b)
+                if L<1.5:continue
+                nx_,ny_=(b[1]-a[1])/L,-(b[0]-a[0])/L
+                if pg.contains(Point((a[0]+b[0])/2+nx_*.3,(a[1]+b[1])/2+ny_*.3)):nx_,ny_=-nx_,-ny_
+                tx_,ty_=(b[0]-a[0])/L,(b[1]-a[1])/L;o_=.42;i__=min(1.9,L*.3)
+                p0=(a[0]+nx_*o_-tx_*o_,top+.03,a[1]+ny_*o_-ty_*o_,-o_/4,0);p1=(b[0]+nx_*o_+tx_*o_,top+.03,b[1]+ny_*o_+ty_*o_,(L+o_)/4,0);p2=(b[0]-nx_*i__-tx_*i__,top+.95,b[1]-ny_*i__-ty_*i__,(L-i__)/4,.62);p3=(a[0]-nx_*i__+tx_*i__,top+.95,a[1]-ny_*i__+ty_*i__,i__/4,.62)
+                nv=np.array([nx_*.4,1,ny_*.4]);nv/=np.linalg.norm(nv);nv=tuple(float(v) for v in nv);V.append((p0,p1,p2,p0,p2,p3,nv,21,seed))
+                quad((p0[0],p0[2]),(p1[0],p1[2]),top-.17,top-.17,top+.05,top+.05,0,1,0,.1,20,seed,(nx_,0,ny_));V.append(((a[0],top-.17,a[1],0,0),(b[0],top-.17,b[1],1,0),(p1[0],top-.17,p1[2],1,.1),(a[0],top-.17,a[1],0,0),(p1[0],top-.17,p1[2],1,.1),(p0[0],top-.17,p0[2],0,.1),(0,-1,0),20,seed))
         # tiled hip roof on compact houses
-        if k=='ama' and stucco and h<15:
+        if hip:
             mr=pg.minimum_rotated_rectangle;mc=np.array(mr.exterior.coords)[:4] if mr.geom_type=='Polygon' else None
-            if mc is not None and area/mr.area>.8 and area<460 and rng.random()<.62:
+            if hip:
                 e1=mc[1]-mc[0];e2=mc[2]-mc[1]
                 if np.linalg.norm(e1)<np.linalg.norm(e2):mc=np.roll(mc,-1,0);e1=mc[1]-mc[0];e2=mc[2]-mc[1]
                 l1,l2=np.linalg.norm(e1),np.linalg.norm(e2)
@@ -268,7 +297,7 @@ if k!='tyo':
         ri=np.array(pg.exterior.coords)[:-1].astype(float);vv=ri;ix=earcut.triangulate_float64(vv,np.array([len(vv)],np.uint32)).reshape(-1,3);rt=top-.7 if h>6 else top
         for f in ix:
             A_,B_,C_=vv[f[0]],vv[f[1]],vv[f[2]];V.append(((A_[0],rt,A_[1],A_[0]/4,A_[1]/4),(B_[0],rt,B_[1],B_[0]/4,B_[1]/4),(C_[0],rt,C_[1],C_[0]/4,C_[1]/4),(0,1,0),21,seed))
-    np.array([(x,y,z,a_) for x,y,z,a_,_,_ in MOD],'f4').tofile(f'{k}_mod_f.bin');np.array([(t_,sd) for *_,t_,sd in MOD],'u1').tofile(f'{k}_mod_b.bin');print('modules',len(MOD))
+    np.array([(x,y,z,a_) for x,y,z,a_,_,_ in MOD],'f4').tofile(f'{k}_mod_f.bin');np.array([(t_,sd) for *_,t_,sd in MOD],'u1').tofile(f'{k}_mod_b.bin');print('modules',len(MOD),'green',len(GREEN));out['green']=GREEN
     print('dropped',dropped,'polys',len(V));json.dump(lm,open(f'{k}_lm.json','w'))
     PP,NN,UU,LL,SS=[],[],[],[],[]
     for v in V:
@@ -330,6 +359,12 @@ else:
                 if T.query([x,y])[0]<HW+1.65 or float(sample(bd,x,y))<1.2 or sample(seaD,x,y)>-3 or rng.random()>.35+.65*clus(x*2.2,y*2.2):continue
                 tr.append((x,y,9 if rng.random()<.6 else 10));lg+=1
     print('ledge scrub',lg)
+    a0=len(tr);c_=0
+    while len(tr)-a0<11000 and c_<90000:
+        c_+=1;i=rng.randrange(n);o=rng.choice([-1,1])*(HW+30+rng.random()**1.3*520);x,y=q[i,0]-tan[i,1]*o,q[i,1]+tan[i,0]*o
+        if sample(seaD,x,y)>-5 or float(sample(bd,x,y))<4 or T.query([x,y])[0]<HW+16 or rng.random()>.25+clus(x*1.4+40,y*1.4)*1.1:continue
+        tr.append((x,y,13 if rng.random()<.8 else 7))
+    print('far scrub',len(tr)-a0)
     # photoscanned cliff pieces against the mountain side: (name index, x, y, z, yaw, sx, sy)
     PC=[('coastal_cliff_02',41,9.8,4.15),('mountainside',10.2,10.3,1.57),('namaqualand_cliff_02',20,7,2.19)];cl=[];i=6
     while i<n-8:
@@ -341,8 +376,9 @@ else:
         elif r_<.8:t_,sc=1,rng.uniform(.85,1.25)
         else:t_,sc=2,rng.uniform(.7,.95)
         L_=PC[t_][1]*sc;j=min(n-1,int(i+L_/4));sd=-ss[j];sy=sc*rng.uniform(1.05,1.45)
+        hm=min(float(TH([p(jj,HW+15)[0]],[p(jj,HW+15)[1]])[0])-ry[jj] for jj in (max(0,i-7),i,min(n-1,i+6),min(n-1,i+13)))
         for row in range(4):
-            if row and hh<4+row*5.5:break
+            if row and min(hh,hm)<5+row*6.5:break
             off=HW+1.9+PC[t_][3]*sc+row*2.5;X,Y=q[j,0]-tan[j,1]*off*sd,q[j,1]+tan[j,0]*off*sd
             nx,ny=tan[j,1]*sd,-tan[j,0]*sd;cl.append([t_,round(float(X),2),round(float(ry[j]-.7+row*PC[t_][2]*sy*.72),2),round(float(Y),2),round(math.atan2(nx,ny)+rng.uniform(-.09,.09),3),round(sc*(1+.12*row),3),round(sy,3)])
         i+=max(3,int(L_/2*.74))
