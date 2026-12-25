@@ -1,6 +1,6 @@
 import {NodeIO} from '@gltf-transform/core';import {ALL_EXTENSIONS} from '@gltf-transform/extensions';
 import {MeshoptDecoder,MeshoptEncoder,MeshoptSimplifier} from 'meshoptimizer';import draco3d from 'draco3dgltf';import fs from 'fs';
-import * as T from 'three';import {MeshBVH} from 'three-mesh-bvh';
+import {cut,rear,wing,yT} from './rear.mjs';import * as T from 'three';import {MeshBVH} from 'three-mesh-bvh';
 await MeshoptEncoder.ready;await MeshoptSimplifier.ready;
 const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.decoder':MeshoptDecoder,'draco3d.decoder':await draco3d.createDecoderModule()});
 export const R={paint:0,paint2:1,carbon:2,gloss:3,trim:4,rubber:5,rim:6,chrome:7,disc:8,caliper:9,glass:10,head:11,tail:12,lens:13,interior:14,housing:15,amber:16,plate:17,glow:18,skip:99};
@@ -21,7 +21,7 @@ const C={
   node:[[/Cylinder\.00\d_0/,'rim'],[/Cylinder\.00\d_1/,'disc'],[/bumper_front\.009/,'skip'],[/boot\.003/,'gloss'],[/bumper_front\.001_[02]/,'trim'],[/bumper_front\.003_0/,'trim'],[/bumper_front\.004_0/,'housing']],
   wheel:/Cylinder\.00/},
  concept:{name:'Khronos Concept',len:4.55,budget:[190e3,36e3],
-  map:{Mechanical:'trim',Glass:'glass','':'trim','Interior 1':'interior','Interior 3 Carmine':'interior',Floormat:'interior',Hardware:'chrome','Interior 2':'interior',Dashboard:'interior',License:'plate','Paint 2 Carmine':'paint2','Paint 1 Carmine':'paint',Signallight:'amber',Brakelight:'tail',Headlight:'head',Mirror:'chrome',Brake:'caliper',Disc:'disc','Panel Sides':'interior',Tireside:'rubber',Tiretread:'rubber',Rim2:'chrome',Rim1:'rim'},
+  map:{Mechanical:'trim',Glass:'glass','':'trim','Interior 1':'interior','Interior 3 Carmine':'interior',Floormat:'interior',Hardware:'chrome','Interior 2':'interior',Dashboard:'interior',License:'plate','Paint 2 Carmine':'paint2','Paint 1 Carmine':'paint',Signallight:'gloss',Brakelight:'gloss',Headlight:'head',Mirror:'chrome',Brake:'caliper',Disc:'disc','Panel Sides':'interior',Tireside:'rubber',Tiretread:'rubber',Rim2:'chrome',Rim1:'rim'},
   node:[[/^Interior/,'interior']],cabin:/^Interior/,wheel:/Wheel|^$/,wheelMat:/Tire/},
 };
 function bakeTris(d,c){const out=[];const s=d.getRoot().getDefaultScene()||d.getRoot().listScenes()[0];
@@ -31,7 +31,7 @@ function bakeTris(d,c){const out=[];const s=d.getRoot().getDefaultScene()||d.get
    const wheel=c.wheelMat?(/^Wheel/.test(n.getName())||c.wheelMat.test(mat)):c.wheel.test(n.getName());
    const pa=p.getAttribute('POSITION'),na=p.getAttribute('NORMAL'),ix=p.getIndices();const cnt=ix?ix.getCount():pa.getCount();const P=new Float32Array(cnt*3),Q=new Float32Array(cnt*3);const v=new T.Vector3(),e=[0,0,0];
    for(let i=0;i<cnt;i++){let t=i;if(flip){const k=i%3;t=i-k+(k===1?2:k===2?1:0)}const j=ix?ix.getScalar(t):t;pa.getElement(j,e);v.fromArray(e).applyMatrix4(M);if(c.rot)v.set(v.z,v.y,-v.x);v.toArray(P,i*3);na.getElement(j,e);v.fromArray(e).applyMatrix3(N).normalize();if(c.rot)v.set(v.z,v.y,-v.x);v.toArray(Q,i*3)}
-   out.push({role:R[role],wheel,cabin:c.cabin?.test(n.getName()),P,Q})})});return out}
+   out.push({role:R[role],wheel,cabin:c.cabin?.test(n.getName()),P,Q,mat,node:n.getName()})})});return out}
 const slots=[0,10,4,3,7,7,5,13,12,12,11,17,18,16,2,6,9,8,4,4,14];
 function strada(id){const buf=fs.readFileSync(`/tmp/strada/public/models/${id}.car`);const ab=buf.buffer.slice(buf.byteOffset,buf.byteOffset+buf.length);const h=[...new Float32Array(ab,4,6)];console.log('strada',id,h);let p=28;const grp=[];for(let g=0;g<2;g++){const [n,i]=new Uint32Array(ab,p,2);p+=8;const v=new Int16Array(ab,p,n*8);p+=n*16;const ix=new Uint32Array(ab,p,i);p+=i*4;grp.push({v,ix})}
  const out=[];grp.forEach(({v,ix},g)=>{const by={};for(let t=0;t<ix.length;t+=3){const r=slots[v[ix[t]*8+6]]??4;(by[r]??=[]).push(ix[t],ix[t+1],ix[t+2])}
@@ -51,7 +51,7 @@ function build(tris,budget){// tris: [{role,P,Q}] -> merged simplified
 function dress(body){let n=0;for(const t of body)if(t.role!==10&&!t.cabin)n+=t.P.length;const P=new Float32Array(n);let o=0;for(const t of body)if(t.role!==10&&!t.cabin){P.set(t.P,o);o+=t.P.length}const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(P,3));const bvh=new MeshBVH(g),ray=new T.Ray();
  const hit=(ox,oy,oz,dx,dy,dz)=>{ray.origin.set(ox,oy,oz);ray.direction.set(dx,dy,dz);const h=bvh.raycastFirst(ray,T.DoubleSide);return h?h.point:null};
  const F=(x,y)=>hit(x,y,4,0,0,-1)?.z,B=(x,y)=>hit(x,y,-4,0,0,1)?.z,Sd=(y,z,s)=>hit(4*s,y,z,-s,0,0)?.x,Up=(x,z)=>hit(x,3,z,0,-1,0)?.y;
- const by={};const push=(role,q)=>{const r=by[role]??={P:[],Q:[]};const [a,b,c,d]=q;const n=new T.Vector3().crossVectors(new T.Vector3().subVectors(b,a),new T.Vector3().subVectors(d,a)).normalize();for(const v of [a,b,c,a,c,d]){r.P.push(v.x,v.y,v.z);r.Q.push(n.x,n.y,n.z)}};const V=(x,y,z)=>new T.Vector3(x,y,z);
+ let extra=[],W3=[];const by={};const push=(role,q)=>{const r=by[role]??={P:[],Q:[]};const [a,b,c,d]=q;const n=new T.Vector3().crossVectors(new T.Vector3().subVectors(b,a),new T.Vector3().subVectors(d,a)).normalize();for(const v of [a,b,c,a,c,d]){r.P.push(v.x,v.y,v.z);r.Q.push(n.x,n.y,n.z)}};const V=(x,y,z)=>new T.Vector3(x,y,z);
  // sweep a closed cross-section along a list of frames
  const sweep=(role,rows)=>{for(let i=0;i<rows.length-1;i++){const a=rows[i],b=rows[i+1],m=a.length;for(let j=0;j<m;j++){const k=(j+1)%m;push(role,[a[j],a[k],b[k],b[j]])}}for(const [r,f] of [[rows[0],0],[rows.at(-1),1]])if(r.length===4)push(role,f?[r[0],r[1],r[2],r[3]]:[r[3],r[2],r[1],r[0]])};
  const span=(a,b,n)=>[...Array(n+1)].map((_,i)=>a+(b-a)*i/n);const sm=(l)=>l.map((v,i)=>v==null?null:(l[Math.max(0,i-1)]??v)*.25+v*.5+(l[Math.min(l.length-1,i+1)]??v)*.25);
@@ -61,16 +61,15 @@ function dress(body){let n=0;for(const t of body)if(t.role!==10&&!t.cabin)n+=t.P
  const panel=(role,x0,x1,y0,y1,out,Z,sg,nx=24,ny=4)=>{const xs=span(x0,x1,nx),ys=span(y0,y1,ny);const G=ys.map(y=>sm(xs.map(x=>Z(x,y))));for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const q=[[i,j],[i+1,j],[i+1,j+1],[i,j+1]].map(([a,b])=>G[b][a]==null?null:V(xs[a],ys[b],G[b][a]+sg*out));if(q.every(Boolean))push(role,sg>0?q:q.reverse())}};
  panel(R.gloss,-.56,.56,.215,.335,.006,F,1);for(const y of [.24,.272,.304])panel(R.carbon,-.55,.55,y,y+.012,.026,F,1,24,1);
  for(const s of [-1,1]){const a=.63*s,b=.86*s;panel(R.gloss,Math.min(a,b),Math.max(a,b),.225,.40,.006,F,1,8,5);panel(R.head,Math.min(.655*s,.668*s),Math.max(.655*s,.668*s),.245,.385,.014,F,1,1,6)}
- // rear light bar
- panel(R.gloss,-.86,.86,.655,.725,.004,B,-1,48,3);panel(R.tail,-.84,.84,.683,.697,.011,B,-1,48,1);
- // diffuser, fins, exhausts
- {const xs=span(-.74,.74,24),z=sm(xs.map(x=>B(x,.30)??B(x,.36)));const rows=[];xs.forEach((x,i)=>{if(z[i]==null)return;rows.push([V(x,.125,z[i]+.5),V(x,.255,z[i]-.045),V(x,.275,z[i]-.04),V(x,.15,z[i]+.5)])});sweep(R.carbon,rows);for(const x of [-.6,-.36,-.12,.12,.36,.6]){const q=B(x,.30);if(q==null)continue;const t=.006;const A=[V(x-t,.115,q+.46),V(x-t,.15,q-.045),V(x-t,.262,q-.055),V(x-t,.14,q+.46)],C=A.map(v=>v.clone().setX(x+t));push(R.carbon,A);push(R.carbon,[...C].reverse());for(let j=0;j<4;j++){const k=(j+1)%4;push(R.carbon,[A[k],A[j],C[j],C[k]])}}
-  for(const s of [-1,1])for(const dx of [.40,.535]){const cx=s*dx,cy=.335,q=(B(cx,cy)??-2.2)-.035;const ring=(r,z)=>span(0,Math.PI*2,28).slice(0,-1).map(a=>V(cx+Math.cos(a)*r*1.12,cy+Math.sin(a)*r,z));const tube=(role,rows)=>{for(let i=0;i<rows.length-1;i++)for(let j=0;j<28;j++){const k=(j+1)%28;push(role,[rows[i][j],rows[i][k],rows[i+1][k],rows[i+1][j]])}};tube(R.chrome,[ring(.050,q+.13),ring(.052,q+.005),ring(.049,q),ring(.045,q+.004),ring(.043,q+.02)]);tube(R.trim,[ring(.043,q+.02),ring(.041,q+.14)]);const c=V(cx,cy,q+.12);const e=ring(.041,q+.12);for(let j=0;j<28;j++)push(R.rubber,[c,e[(j+1)%28],e[j],c])}}
  // skirts
  for(const s of [-1,1]){const zs=span(-.80,.98,24),x=sm(zs.map(z=>Sd(.235,z,s)??Sd(.3,z,s)));const rows=[];zs.forEach((z,i)=>{if(x[i]==null)return;const f=Math.min(1,(z+.86)/.25,(1.04-z)/.25),e=x[i]+s*(.012+.05*f);rows.push([V(x[i]-s*.14,.112,z),V(e,.118,z),V(e,.14,z),V(x[i]-s*.14,.15,z)])});sweep(R.carbon,rows)}
- // ducktail: a blade that lifts off the rear deck
- {const xs=span(-.76,.76,40);let edge=xs.map(x=>{for(let z=-1.55;z>-2.25;z-=.01){const y=Up(x,z),y2=Up(x,z-.05);if(y==null||y2==null)return z;if((y-y2)/.05>.62)return z}return null});for(let i=0;i<10;i++)edge=sm(edge);const rows=[];xs.forEach((x,i)=>{const z=edge[i];if(z==null)return;const y=Up(x,z),y1=Up(x,z+.16);if(y==null||y1==null)return;const l=.062*Math.sqrt(Math.max(0,1-Math.pow(Math.abs(x)/.78,6)));rows.push([V(x,y1-.012,z+.16),V(x,y1+.005,z+.15),V(x,y+.010+l,z-.055),V(x,y-.02+l*.5,z-.05)])});console.log('ducktail',rows.length);if(rows.length>4)sweep(R.carbon,rows)}
- console.log('kit',Object.entries(by).map(([r,v])=>r+':'+v.P.length/9).join(' '),'rear z',B(0,.5),B(.5,.69),B(.4,.3));return Object.entries(by).map(([r,v])=>({role:+r,P:new Float32Array(v.P),Q:new Float32Array(v.Q)}))}
+ {// smooth the old skin, then build the new tail on it
+  const nx=41,ny=33,X0=-1.04,X1=1.04,Y0=.14,Y1=.92;let G=[];for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const x=X0+(X1-X0)*i/(nx-1),y=Y0+(Y1-Y0)*j/(ny-1);let z=B(x,Math.max(y,.24));G.push(z==null||z>-1.9?null:z)}
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++)if(G[j*nx+i]==null){let q=null;for(let r=1;r<nx&&q==null;r++)q=G[j*nx+i-r]??G[j*nx+i+r]??null;G[j*nx+i]=q??-2.1}
+  for(let k=0;k<3;k++){const H=G.slice();for(let j=1;j<ny-1;j++)for(let i=1;i<nx-1;i++)H[j*nx+i]=G[j*nx+i]*.4+.15*(G[j*nx+i-1]+G[j*nx+i+1]+G[(j-1)*nx+i]+G[(j+1)*nx+i]);G=H}
+  const cr=(a,b,c,d,t)=>b+.5*t*(c-a+t*(2*a-5*b+4*c-d+t*(3*(b-c)+d-a)));const B0=(x,y)=>{const u=Math.max(1,Math.min(nx-2.001,(x-X0)/(X1-X0)*(nx-1))),v=Math.max(1,Math.min(ny-2.001,(y-Y0)/(Y1-Y0)*(ny-1))),i=Math.floor(u),j=Math.floor(v);const row=q=>cr(G[q*nx+i-1],G[q*nx+i],G[q*nx+i+1],G[q*nx+Math.min(nx-1,i+2)],u-i);return cr(row(j-1),row(j),row(j+1),row(Math.min(ny-1,j+2)),v-j)};
+  extra=rear({B0,R});W3=wing(R,{half:.84,z:-1.99,h:.21,chord:.26,posts:.46},Up);cut(body)}
+ console.log('kit',Object.entries(by).map(([r,v])=>r+':'+v.P.length/9).join(' '),'rear z',B(0,.5),B(.5,.69),B(.4,.3));return [...Object.entries(by).map(([r,v])=>({role:+r,P:new Float32Array(v.P),Q:new Float32Array(v.Q)})),...extra,...W3]}
 function join(a,b){if(!b)return a;const n=a.pos.length/3,c=(x,y)=>{const r=new x.constructor(x.length+y.length);r.set(x);r.set(y,x.length);return r};return {pos:c(a.pos,b.pos),nor:c(a.nor,b.nor),role:c(a.role,b.role),idx:c(a.idx,b.idx.map(i=>i+n))}}
 function bvhOf(ms){let n=0;for(const m of ms)n+=m.idx.length;const P=new Float32Array(n*3);let o=0;for(const m of ms)for(const i of m.idx){P[o++]=m.pos[i*3];P[o++]=m.pos[i*3+1];P[o++]=m.pos[i*3+2]}const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(P,3));return new MeshBVH(g)}
 const dirs=[...Array(28)].map((_,i)=>{const z=1-(i+.5)/28,a=i*2.39996,r=Math.sqrt(1-z*z);return [r*Math.cos(a),r*Math.sin(a),z]});
@@ -87,6 +86,7 @@ function pack(ms){// quantize & encode
   const V=MeshoptEncoder.encodeVertexBuffer(new Uint8Array(vb),un,16),I=MeshoptEncoder.encodeIndexBuffer(new Uint8Array(m.idx.buffer.slice(0)),m.idx.length,4);
   head.push({k:m.k,n:un,i:m.idx.length,s:max,v:push(V),x:push(I)})}
  return {head,body:Buffer.concat(bufs)}}
+const WING={hyper:(a,b,m)=>m==='blinn70'||(m==='blinn61'&&a.y>.8&&b.z<-1.76),gtr:(a,b,m)=>b.z<-1.7&&((a.y>.95)||(/aiStandardSurface40/.test(m)&&a.y>.88)),rx7:(a,b,m)=>m==='Carbon_Fiber_Wing',falco:(a,b)=>(a.y>.86&&b.z<=-1.9)||(a.y>1.05&&b.z<-1.75),strale:null};
 const want=process.argv.slice(2);
 for(const id of want){let tris,cfg,wh;
  if(id==='falco'||id==='strale'){const s=strada(id==='falco'?1:2);tris=s.tris;cfg={name:id==='falco'?'Verona Falco R':'Verona Strale 82',budget:[190e3,40e3]};wh=s.h}
@@ -101,13 +101,19 @@ for(const id of want){let tris,cfg,wh;
   wheels=cs.map(b=>{const c=b.getCenter(new T.Vector3());return {x:(c.x-cx)*S,y:(c.y-gy)*S,z:(c.z-midz)*S,r:(b.max.y-b.min.y)/2*S}});
   // pick rear-left (index2: x>0) wheel triangles
   const rl=wheels[2];const sel=[];for(const t of W){X(t.P);const a=[],q=[];for(let i=0;i<t.P.length;i+=9){const x=(t.P[i]+t.P[i+3]+t.P[i+6])/3,z=(t.P[i+2]+t.P[i+5]+t.P[i+8])/3;if(x>0&&z<0){for(let j=0;j<9;j++){a.push(t.P[i+j]-[rl.x,rl.y,rl.z][j%3]);q.push(t.Q[i+j])}}}if(a.length)sel.push({role:t.role,P:new Float32Array(a),Q:new Float32Array(q)})}
+  fs.writeFileSync(`out/fit_${id}.json`,JSON.stringify({S,cx,gy,mz:midz}));
   if(id==='concept'){console.log('FIT',JSON.stringify({S,cx,gy,mz:midz}));fs.writeFileSync('../veloce/source/src/fit.js',`export const FIT=${JSON.stringify({S,cx,gy,mz:midz})};\n`);}
   cal=sel.filter(t=>t.role===9);wgeo=sel.filter(t=>t.role!==9);for(const t of body)X(t.P);if(id==='concept')kit=dress(body);
  }else{wgeo=W;const [offset,radius,fr,rear,front]=wh;/* print */wheels=[[1,-front,fr],[-1,-front,fr],[1,-rear,radius],[-1,-rear,radius]].map(([s,z,r])=>({x:s*offset,y:r,z,r}));cal=wgeo.filter(t=>t.role===9);wgeo=wgeo.filter(t=>t.role!==9)}
+
+ if(process.env.LIST){const F=JSON.parse(process.env.LIST);for(const t of body){const n=t.P.length/9,id=new Map(),par=[];const f=a=>{while(par[a]!==a)a=par[a]=par[par[a]];return a};const vid=i=>{const k=Math.round(t.P[i]*4000)+','+Math.round(t.P[i+1]*4000)+','+Math.round(t.P[i+2]*4000);let q=id.get(k);if(q===undefined){q=par.length;par.push(q);id.set(k,q)}return q};const V3=[];for(let i=0;i<n;i++){const a=vid(i*9),b=vid(i*9+3),c=vid(i*9+6);V3.push(a);par[f(a)]=f(b);par[f(b)]=f(c)}const B={};for(let i=0;i<n;i++){const r=f(V3[i]);const b=B[r]??={n:0,b:new T.Box3()};b.n++;for(let j=0;j<9;j+=3)b.b.expandByPoint(v.fromArray(t.P,i*9+j))}for(const b of Object.values(B))if(b.b.max.y>F[0]&&b.b.min.z<F[1]&&b.b.max.z<F[2]&&b.b.min.y>F[3])console.log(t.role,t.mat,(t.node||'').slice(-40),b.n,b.b.min.toArray().map(x=>x.toFixed(2)).join(),b.b.max.toArray().map(x=>x.toFixed(2)).join())}continue}
+ const wings=[];{const F=WING[id];if(F)for(const t of body){if(t.role===10)continue;const n=t.P.length/9,idm=new Map(),par=[];const f=a=>{while(par[a]!==a)a=par[a]=par[par[a]];return a};const vid=i=>{const k=Math.round(t.P[i]*4000)+','+Math.round(t.P[i+1]*4000)+','+Math.round(t.P[i+2]*4000);let q=idm.get(k);if(q===undefined){q=par.length;par.push(q);idm.set(k,q)}return q};const V3=[];for(let i=0;i<n;i++){const a=vid(i*9),b=vid(i*9+3),c=vid(i*9+6);V3.push(a);par[f(a)]=f(b);par[f(b)]=f(c)}const B={};for(let i=0;i<n;i++){const b=B[f(V3[i])]??=new T.Box3();for(let j=0;j<9;j+=3)b.expandByPoint(v.fromArray(t.P,i*9+j))}const on={};let c=0;for(const r in B)if(F(B[r].min,B[r].max,t.mat||'')){on[r]=1;c++}if(!c)continue;const w={P:[],Q:[]},k={P:[],Q:[]};for(let i=0;i<n;i++){const o=on[f(V3[i])]?w:k;for(let j=0;j<9;j++){o.P.push(t.P[i*9+j]);o.Q.push(t.Q[i*9+j])}}wings.push({role:t.role,P:new Float32Array(w.P),Q:new Float32Array(w.Q)});t.P=new Float32Array(k.P);t.Q=new Float32Array(k.Q)}
+  if(id==='p911'||id==='strale'){let n=0;for(const t of body)if(t.role!==10)n+=t.P.length;const P=new Float32Array(n);let o=0;for(const t of body)if(t.role!==10){P.set(t.P,o);o+=t.P.length}const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(P,3));const bv=new MeshBVH(g),ry=new T.Ray();const Up=(x,z)=>{ry.origin.set(x,3,z);ry.direction.set(0,-1,0);const h=bv.raycastFirst(ry,T.DoubleSide);return h?.point.y};wings.push(...wing(R,id==='p911'?{half:.74,z:-1.86,h:.25,chord:.27,posts:.40}:{half:.78,z:-1.86,h:.2,chord:.30,posts:.44,neck:false,paint:true,aoa:.1},Up))}
+  for(const t of kit.filter(t=>t.wing))wings.push(t);kit=kit.filter(t=>!t.wing);console.log('wing',id,wings.reduce((a,t)=>a+t.P.length/9,0))}
  const files=[];for(const [lod,b] of cfg.budget.entries()){const g=body.filter(t=>t.role===10),nb=body.filter(t=>t.role!==10&&!(t.cabin&&lod===0));const wb=lod?9e3:26e3;
   const B=join(build(nb,b),kit.length?build(kit,1e9):null),G=build(g,lod?1200:6000),Wm=build(wgeo,wb),K=cal.length?build(cal,lod?300:3000):null;
   const bvh=bvhOf([B,G]),wbvh=bvhOf([Wm]);B.ao=ao2(B,bvh);G.ao=new Uint8Array(G.pos.length/3).fill(255);Wm.ao=ao(Wm,wbvh,[0,0,0]).map(a=>Math.min(255,a+20));if(K)K.ao=new Uint8Array(K.pos.length/3).fill(190);
-  B.k='body';G.k='glass';Wm.k='wheel';const ms=[B,G,Wm];if(K){K.k='cal';ms.push(K)}
+  B.k='body';G.k='glass';Wm.k='wheel';const ms=[B,G,Wm];if(K){K.k='cal';ms.push(K)}if(wings.length){const w=build(wings,lod?1600:16e3);w.ao=ao(w,bvhOf([w,B]));w.k='wing';ms.push(w)}
   const p=pack(ms);const bb=new T.Box3().setFromArray(B.pos);const hdr=Buffer.from(JSON.stringify({id,name:cfg.name,wheels,min:bb.min.toArray(),max:bb.max.toArray(),m:p.head}));const pad=Buffer.alloc((4-hdr.length%4)%4,32);const h=Buffer.concat([hdr,pad]);const l=Buffer.alloc(4);l.writeUInt32LE(h.length);
   fs.writeFileSync(`out/cars/${id}${lod}.bin`,Buffer.concat([l,h,p.body]));console.log(id,lod,'body',B.idx.length/3|0,'glass',G.idx.length/3|0,'wheel',Wm.idx.length/3|0,(h.length+p.body.length)/1e6,'MB',bb.min.toArray().map(x=>+x.toFixed(2)),bb.max.toArray().map(x=>+x.toFixed(2)))}
  console.log(JSON.stringify(wheels.map(w=>Object.values(w).map(x=>+x.toFixed(3)))))}

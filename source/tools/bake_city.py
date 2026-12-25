@@ -230,26 +230,39 @@ if k!='tyo':
                     else:
                         ledge(top-.10,top+.03,.10)
                 if nb and d<(95 if k=='ama' else 70):
-                    ang=math.atan2(nr_[0],nr_[2]);bal=bstyle<.72 and L>6
+                    ang=math.atan2(nr_[0],nr_[2]);bal=bstyle<.72 and L>6;stair=nb//2 if k=='tlv' and nb>=3 and int(seed)%5<2 else -1;door=int(seed)%nb if k=='ama' and nb>=2 else -1
+                    ux_,uy_=(b[0]-a[0])/L,(b[1]-a[1])/L
+                    # drainpipes at the party walls, meters at street level
+                    if L>5 and not blocked(a[0]+ux_*.3+nr_[0]*.3,a[1]+uy_*.3+nr_[2]*.3,own_):
+                        for f_ in range(nf):
+                            if base+f_*3.3>lo+.2:MOD.append((a[0]+ux_*.28,base+f_*3.3,a[1]+uy_*.28,ang,10,seed))
+                        if not shop and rng.random()<.5 and base>lo-2:MOD.append((a[0]+ux_*L/nb,base,a[1]+uy_*L/nb,ang,11,seed)) if nb>1 else None
+                        if not shop and rng.random()<.5:MOD.append((b[0]-ux_*.5,base+.1,b[1]-uy_*.5,ang,18,seed))
                     for i_ in range(nb):
                         t_=(i_+.5)/nb;mx,my=a[0]+(b[0]-a[0])*t_,a[1]+(b[1]-a[1])*t_
                         if blocked(mx+nr_[0]*.25,my+nr_[2]*.25,own_) or blocked(mx+nr_[0]*1.2,my+nr_[2]*1.2,own_):continue
                         for f_ in range(nf):
+                            if i_==stair:
+                                MOD.append((mx,base+f_*3.3,my,ang,12,seed));continue
+                            if i_==door and f_==0 and base>=lo+.9:
+                                MOD.append((mx,base,my,ang,14,seed));continue
                             if k=='tlv' and f_==0:
                                 if shop:MOD.append((mx,base,my,ang,7,seed)) if rng.random()<.5 else None
                                 elif rng.random()<.7:MOD.append((mx,base,my,ang,4,seed))
                                 continue
                             y_=base+f_*3.3
                             if y_<lo+.6 or rng.random()<.05:continue
-                            if k=='ama':ty=1 if f_>0 and ((i_+int(seed))%3==0 or bstyle<.25) else (2 if rng.random()<.22 else 0)
+                            if k=='ama':ty=(17 if int(seed)%4==0 else 1) if f_>0 and ((i_+int(seed))%3==0 or bstyle<.25) else (2 if rng.random()<.22 else 0)
                             else:
-                                ty=(3 if bstyle<.45 else 6) if bal and (i_%2==0 or bstyle<.2) else 4
+                                ty=(13 if bstyle<.24 else 3 if bstyle<.45 else 6) if bal and (i_%2==0 or bstyle<.2) else 4
                                 if ty==4 and rng.random()<.4:MOD.append((mx+(b[0]-a[0])/L*1.25,y_,my+(b[1]-a[1])/L*1.25,ang,5,seed))
                             MOD.append((mx,y_,my,ang,ty,seed))
-                            if ty in(1,3,6) and d<60:
+                            if ty in(0,1,4,6) and f_>0 and rng.random()<(.10 if k=='ama' else .06):MOD.append((mx,y_+(.72 if ty in(0,4) else 1.0),my,ang,15,rng.randrange(1,251)))
+                            if ty in(0,2,4) and f_>0 and rng.random()<.05:MOD.append((mx+ux_*1.3,y_+1.6,my+uy_*1.3,ang,16,seed))
+                            if ty in(1,3,6,13,17) and d<60:
                                 for q_ in range(rng.choice([0,0,1,2] if k=='ama' else [0,0,0,1,2])):
-                                    oo=rng.uniform(-.85,.85) if ty==1 else rng.uniform(-1.35,1.35);nn_=.62 if ty==1 else 1.0
-                                    GREEN.append([round(float(mx+(b[0]-a[0])/L*oo+nr_[0]*nn_),2),round(float(y_+(.12 if ty==1 else .28)),2),round(float(my+(b[1]-a[1])/L*oo+nr_[2]*nn_),2),12 if k=='ama' and rng.random()<.45 else 11])
+                                    oo=rng.uniform(-.85,.85) if ty in(1,17) else rng.uniform(-1.35,1.35);nn_=.62 if ty==1 else .5 if ty==17 else 1.0
+                                    GREEN.append([round(float(mx+(b[0]-a[0])/L*oo+nr_[0]*nn_),2),round(float(y_+(.12 if ty in(1,17) else .28)),2),round(float(my+(b[1]-a[1])/L*oo+nr_[2]*nn_),2),12 if k=='ama' and rng.random()<.45 else 11])
                 continue
             w=WD[fam] if fam<7 else 10;hh=TH_[fam] if fam<7 else 10;reps=max(.25,round(L/w*4)/4) if L<w*2.2 else round(L/w);uo=rng.randrange(4)/4 if reps<1 else 0
             quad(a,b,lo,lo,top,top,uo,uo+reps,(lo-base)/hh,(top-base)/hh,layer if L>1.6 else 20,seed,nr_)
@@ -262,6 +275,9 @@ if k!='tyo':
                 for _ in range(min(16,int(area/38)+1)):
                     X_,Y_=rng.uniform(bx0,bx1),rng.uniform(by0,by1)
                     if pi_.contains(Point(X_,Y_)):MOD.append((X_,top-.7,Y_,2.9+rng.uniform(-.12,.12),8 if rng.random()<.72 else 9,seed))
+                if area>110:
+                    q_=pi_.representative_point();MOD.append((q_.x,top-.7,q_.y,2.9,19,seed))
+                    if rng.random()<.4 and pi_.contains(Point(q_.x+4,q_.y)):MOD.append((q_.x+4,top-.7,q_.y,2.9,20,seed))
         # sloping tiled eaves round larger houses
         if skirt and not hip:
             for a,b in zip(ex,np.roll(ex,-1,0)):
