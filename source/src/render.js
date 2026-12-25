@@ -13,7 +13,7 @@ export class Renderer{
     this.mir?.dispose();this.mir=null;if(W.C.wet){this.mir=new T.WebGLRenderTarget(4,4,{type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});G.uRefl.value=this.mir.texture}else G.uRefl.value??=new T.DataTexture(new Uint8Array(4),1,1);
     this.resize()}
   scale=1;
-  resize(){const w=innerWidth,h=innerHeight,p=Math.min(devicePixelRatio,2,Math.sqrt((this.q>1?2.6e6:this.q?1.8e6:1.1e6)/(w*h)))*this.scale;this.r.setPixelRatio(p);this.r.setSize(w,h);this.composer?.setPixelRatio(p);this.composer?.setSize(w,h);this.cam.aspect=w/h;this.cam.updateProjectionMatrix();this.mir?.setSize(Math.round(w*p*.5),Math.round(h*p*.5));G.uRes.value.set(w*p,h*p)}
+  resize(){const w=innerWidth,h=innerHeight,p=Math.min(devicePixelRatio,2,Math.sqrt((this.W?.C.night?.72:1)*(this.q>1?2.6e6:this.q?1.8e6:1.1e6)/(w*h)))*this.scale;this.r.setPixelRatio(p);this.r.setSize(w,h);this.composer?.setPixelRatio(p);this.composer?.setSize(w,h);this.cam.aspect=w/h;this.cam.updateProjectionMatrix();this.mir?.setSize(Math.round(w*p*.36),Math.round(h*p*.36));G.uRes.value.set(w*p,h*p)}
   mirror(){const c=this.cam,m=this.mc,S=this.W.scene;c.updateMatrixWorld();const hide=[];S.traverse(o=>{if(o.visible&&o.userData.noRefl){o.visible=false;hide.push(o)}});
     m.projectionMatrix.copy(c.projectionMatrix);const p=c.position.clone();p.y=-p.y;const f=new T.Vector3(0,0,-1).applyQuaternion(c.quaternion),u=new T.Vector3(0,1,0).applyQuaternion(c.quaternion);f.y=-f.y;u.y=-u.y;m.position.copy(p);m.up.copy(u);m.lookAt(p.clone().add(f));m.updateMatrixWorld();m.matrixWorldInverse.copy(m.matrixWorld).invert();
     G.uReflM.value.set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1).multiply(m.projectionMatrix).multiply(m.matrixWorldInverse);
