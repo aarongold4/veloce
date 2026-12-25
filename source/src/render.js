@@ -9,7 +9,7 @@ export class Renderer{
   }
   setup(W){this.W=W;const s=innerWidth*this.scale,h=innerHeight*this.scale;this.composer?.dispose();const rt=new T.WebGLRenderTarget(4,4,{type:T.HalfFloatType,samples:this.q>0?4:2});const c=this.composer=new EffectComposer(this.r,rt);
     if(this.q>0){const ao=this.ao=new N8AOPass(W.scene,this.cam,4,4);Object.assign(ao.configuration,{aoRadius:W.k==='ama'?2.6:2.2,distanceFalloff:.6,intensity:W.C.night?1.6:2.3,halfRes:true,gammaCorrection:false,screenSpaceRadius:false,depthAwareUpsampling:true});ao.setQualityMode('Performance');ao.configuration.denoiseSamples=6;c.addPass(ao)}else c.addPass(new RenderPass(W.scene,this.cam));
-    this.bloom=new UnrealBloomPass(new T.Vector2(4,4),W.C.bloom,.6,W.C.thr??1.1);{const f=this.bloom.setSize.bind(this.bloom);this.bloom.setSize=(w,h)=>f(w*.5,h*.5)}c.addPass(this.bloom);this.fp=new ShaderPass(this.final);c.addPass(this.fp);this.fp.uniforms.exposure.value=W.C.exposure;
+    this.bloom=new UnrealBloomPass(new T.Vector2(4,4),W.C.bloom,.6,W.C.thr??1.1);{const f=this.bloom.setSize.bind(this.bloom);this.bloom.setSize=(w,h)=>f(w*.4,h*.4)}c.addPass(this.bloom);this.fp=new ShaderPass(this.final);c.addPass(this.fp);this.fp.uniforms.exposure.value=W.C.exposure;
     this.mir?.dispose();this.mir=null;if(W.C.wet){this.mir=new T.WebGLRenderTarget(4,4,{type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter});G.uRefl.value=this.mir.texture}else G.uRefl.value??=new T.DataTexture(new Uint8Array(4),1,1);
     this.resize()}
   scale=1;
