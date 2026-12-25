@@ -182,6 +182,24 @@ if k!='tyo':
     PG=[b[0].difference(cor).buffer(0) if b[0].intersects(cor) else b[0].buffer(0) for b in keepB];TR=STRtree(PG)
     def blocked(x,y,own):
         p=Point(x,y);return any(j!=own and PG[j].contains(p) for j in TR.query(p))
+    # how high every house stands, so a wall only loses the windows that a neighbour really covers
+    def levels(o_,area,t,d):
+        r_=random.Random(o_*7919+13)
+        try:h=float(str(t.get('height','')).replace('m','').strip())
+        except:h=None
+        try:lv=float(t.get('building:levels',''))
+        except:lv=None
+        if h is None:h=lv*3.3 if lv else ({'tlv':r_.choice([3,4,4,4,5,5,6]),'ama':r_.choice([2,2,3,3,4])}[k]*3.3 if area>45 else 3.4)
+        if k=='ama' and t.get('name:en',t.get('name','')) not in('Campanile del Duomo','Duomo di Amalfi') and t.get('building') not in('mosque','church'):h=min(h,3.3*r_.choice([2,3,3,4] if d<120 else [1,2,2,2,3]))
+        return h
+    TOP=[]
+    for o_,(g_,t) in enumerate(zip(PG,[b[1] for b in keepB])):
+        if g_.is_empty:TOP.append(-1e9);continue
+        g2=g_ if g_.geom_type=='Polygon' else max(g_.geoms,key=lambda g:g.area);e_=np.array(g2.exterior.coords)[:-1];th=TH(e_[:,0],e_[:,1]);h=levels(o_,keepB[o_][0].area,t,g_.distance(line));h=max(1,round(h/3.3))*3.3 if h>5 else h
+        TOP.append((float(min(th.max()-.8,th.min()+(8.5 if g_.distance(line)<120 else 4.2)))+max(h,4)) if k=='ama' else float(th.mean())+h)
+    def cover(x,y,own):
+        p=Point(x,y);return max([TOP[j] for j in TR.query(p) if j!=own and PG[j].contains(p)],default=-1e9)
+    sub_=0
     for own_,(pg,t) in enumerate(keepB):
         c=pg.centroid;d=pg.exterior.distance(line) if not pg.intersects(line) else 0
         if d>(560 if k=='tlv' else 900):continue
@@ -191,29 +209,33 @@ if k!='tyo':
             if pg.geom_type!='Polygon':pg=max(pg.geoms,key=lambda g:g.area)
             if pg.area<30 or pg.minimum_rotated_rectangle.buffer(-1.8).is_empty:dropped+=1;continue
         pg=pg.simplify(.35);seed=rng.randrange(1,251);area=pg.area
-        try:h=float(str(t.get('height','')).replace('m','').strip())
-        except:h=None
-        try:lv=float(t.get('building:levels',''))
-        except:lv=None
+        h=4. if '_base' in t else levels(own_,keepB[own_][0].area,t,d);r_=random.Random(own_*31+5)
         nm=t.get('name:en',t.get('name',''))
-        if h is None:h=lv*3.3 if lv else ({'tlv':rng.choice([3,4,4,4,5,5,6]),'ama':rng.choice([2,2,3,3,4])}[k]*3.3 if area>45 else 3.4)
         if k=='tlv':fam=1 if h<21 else (3 if h<46 or rng.random()<.35 else rng.choice([4,5,6]))
         else:fam=rng.choice([0,0,2]);
         if t.get('building') in('mosque','church'):fam=7
         var=rng.randrange(3);layer=fam*3+var if fam<4 else 12+fam-4
         h={'Opera Tower':82,'Dan Tel Aviv Hotel':39,'Campanile del Duomo':42,'Duomo di Amalfi':24}.get(nm,h);fam=3 if h>38 and fam==1 else fam
-        if k=='ama' and nm not in('Campanile del Duomo','Duomo di Amalfi') and t.get('building') not in('mosque','church'):h=min(h,3.3*rng.choice([2,3,3,4]))
         fh=3.3;h=max(1,round(h/fh))*fh if h>5 else h
         ex=np.array(pg.exterior.coords)[:-1]
         if Polygon(ex).exterior.is_ccw:ex=ex[::-1] # want outward normals consistent (x east,y south)
         th=TH(ex[:,0],ex[:,1]);base=float(th.max() if k=='ama' else th.mean());lo=float(th.min())-1.2
-        if k=='ama':base=float(min(th.max()-.8,th.min()+8.5));h=max(h,4)
+        if k=='ama':base=float(min(th.max()-.8,th.min()+(8.5 if d<120 else 4.2)));h=max(h,4)
+        if '_base' in t:base=lo=t['_base']
         top=base+h
         if nm:lm.append((nm,round(c.x),round(c.y),round(h),round(d)))
         stucco=(k=='ama' and fam in(0,2)) or (k=='tlv' and fam==1 and d<240);shop=k=='tlv' and rng.random()<.62;bstyle=rng.random();nf=int(round(h/3.3))
-        skirt=k=='ama' and stucco and h<15 and area>60 and rng.random()<.62;hip=False
+        skirt=k=='ama' and stucco and h<15 and area>(20 if '_base' in t else 60) and rng.random()<(.62 if d<120 and '_base' not in t else .8);hip=False
         if skirt:
-            mr0=pg.minimum_rotated_rectangle;hip=mr0.geom_type=='Polygon' and area/mr0.area>.8 and area<460 and rng.random()<.6
+            mr0=pg.minimum_rotated_rectangle;hip=mr0.geom_type=='Polygon' and area/mr0.area>.8 and area<460 and rng.random()<(.6 if d<120 else .8)
+        # flat roofs often carry a smaller top storey set back behind a terrace
+        if k=='ama' and stucco and not skirt and area>80 and '_base' not in t and r_.random()<.7:
+            in_=pg.buffer(-r_.uniform(1.6,2.8),join_style=2)
+            if in_.geom_type!='Polygon' and not in_.is_empty:in_=max(in_.geoms,key=lambda g:g.area)
+            if not in_.is_empty and in_.area>24:
+                mr_=in_.minimum_rotated_rectangle;cc=np.array(mr_.exterior.coords)[:4];ax=(cc[1]-cc[0]) if math.dist(cc[1],cc[0])>math.dist(cc[2],cc[1]) else (cc[2]-cc[1]);from shapely.affinity import translate as _tr
+                cut_=in_.intersection(_tr(in_,*(ax*r_.choice([-.42,-.3,.3,.42]))))
+                if cut_.geom_type=='Polygon' and cut_.area>20:keepB.append((cut_,{'building':'yes','_base':top-(.72 if h>6 else .02)}));sub_+=1
         EDG=[]
         for a,b in zip(ex,np.roll(ex,-1,0)):
             L=math.dist(a,b)
@@ -254,8 +276,9 @@ if k!='tyo':
                         if not shop and rng.random()<.5:MOD.append((b[0]-ux_*.5,base+.1,b[1]-uy_*.5,ang,18,seed))
                     for i_ in range(nb):
                         t_=(i_+.5)/nb;mx,my=a[0]+(b[0]-a[0])*t_,a[1]+(b[1]-a[1])*t_
-                        if blocked(mx+nr_[0]*.25,my+nr_[2]*.25,own_) or blocked(mx+nr_[0]*1.2,my+nr_[2]*1.2,own_):continue
+                        ct_=max(cover(mx+nr_[0]*.25,my+nr_[2]*.25,own_),cover(mx+nr_[0]*1.2,my+nr_[2]*1.2,own_))
                         for f_ in range(nf):
+                            if base+f_*3.3+.5<ct_:continue
                             if i_==stair:
                                 MOD.append((mx,base+f_*3.3,my,ang,12,seed));continue
                             if i_==door and f_==0 and base>=lo+.9:
@@ -328,7 +351,7 @@ if k!='tyo':
         for f in ix:
             A_,B_,C_=vv[f[0]],vv[f[1]],vv[f[2]];V.append(((A_[0],rt,A_[1],A_[0]/4,A_[1]/4),(B_[0],rt,B_[1],B_[0]/4,B_[1]/4),(C_[0],rt,C_[1],C_[0]/4,C_[1]/4),(0,1,0),21,seed))
     np.array([(x,y,z,a_) for x,y,z,a_,_,_ in MOD],'f4').tofile(f'{k}_mod_f.bin');np.array([(t_,sd) for *_,t_,sd in MOD],'u1').tofile(f'{k}_mod_b.bin');print('modules',len(MOD),'green',len(GREEN));out['green']=GREEN
-    print('dropped',dropped,'polys',len(V));json.dump(lm,open(f'{k}_lm.json','w'))
+    print('top storeys',sub_,'dropped',dropped,'polys',len(V));json.dump(lm,open(f'{k}_lm.json','w'))
     PP,NN,UU,LL,SS=[],[],[],[],[]
     for v in V:
         ps=v[:-3];
@@ -396,7 +419,7 @@ else:
         tr.append((x,y,13 if rng.random()<.8 else 7))
     print('far scrub',len(tr)-a0)
     # photoscanned cliff pieces against the mountain side: (name index, x, y, z, yaw, sx, sy)
-    PC=[('coastal_cliff_02',41,9.8,4.15),('mountainside',10.2,10.3,1.57),('namaqualand_cliff_02',20,7,2.19)];cl=[];i=6
+    PC=[('coastal_cliff_02',41,9.8,4.15),('mountainside',10.2,10.3,1.57),('namaqualand_cliff_02',20,7,2.19)];cl=[];i=6;cut_n=drop_n=0
     while i<n-8:
         sd=-ss[i];p=lambda j,o:(q[j,0]-tan[j,1]*o*sd,q[j,1]+tan[j,0]*o*sd)
         X,Y=p(i,HW+11);hh=float(TH([X],[Y])[0])-ry[i];near=float(sample(bd,*p(i,HW+6)))
@@ -410,7 +433,15 @@ else:
         for row in range(4):
             if row and min(hh,hm)<5+row*6.5:break
             off=HW+1.9+PC[t_][3]*sc+row*2.5;X,Y=q[j,0]-tan[j,1]*off*sd,q[j,1]+tan[j,0]*off*sd
-            nx,ny=tan[j,1]*sd,-tan[j,0]*sd;cl.append([t_,round(float(X),2),round(float(ry[j]-.7+row*PC[t_][2]*sy*.72),2),round(float(Y),2),round(math.atan2(nx,ny)+rng.uniform(-.09,.09),3),round(sc*(1+.12*row),3),round(sy,3)])
+            y_=float(ry[j]-.7+row*PC[t_][2]*sy*.72);bk=[];w_=PC[t_][1]*sc*.36
+            for a_ in(-w_,0,w_):
+                for b_ in(6.5,10,14):bk.append((X-tan[j,1]*b_*sd+tan[j,0]*a_,Y+tan[j,0]*b_*sd+tan[j,1]*a_))
+            bh=TH(np.array([b[0] for b in bk]),np.array([b[1] for b in bk])).reshape(3,3).max(1).min();top_=y_+PC[t_][2]*sy;sy_=sy
+            if top_>bh+1.4:
+                sy_=(bh+1.4-y_)/PC[t_][2];cut_n+=1
+                if sy_<.42*sy:
+                    drop_n+=1;continue
+            nx,ny=tan[j,1]*sd,-tan[j,0]*sd;cl.append([t_,round(float(X),2),round(float(ry[j]-.7+row*PC[t_][2]*sy*.72),2),round(float(Y),2),round(math.atan2(nx,ny)+rng.uniform(-.09,.09),3),round(sc*(1+.12*row),3),round(sy_,3)])
         i+=max(3,int(L_/2*.74))
     from scipy.spatial import cKDTree as KD
     cp=[(c_[1],c_[3]) for c_ in cl];extra=0;cand=[]
@@ -427,7 +458,7 @@ else:
         if up<h_+ph*.5:continue
         grid_[kx]=1;yaw=math.atan2(-a_,-b_)
         cl.append([t_,round(float(x),2),round(float(h_-ph*.55),2),round(float(y),2),round(yaw+rng.uniform(-.2,.2),3),round(sc,3),round(sc*rng.uniform(.9,1.3),3)]);extra+=1
-    print('extra rock',extra)
+    print('extra rock',extra,'lowered',cut_n,'dropped',drop_n)
     out['cliffs']=dict(names=[c_[0] for c_ in PC],p=cl);print('cliff pieces',len(cl))
 xs=np.array([t[0] for t in tr]);ys=np.array([t[1] for t in tr]);hs=TH(xs,ys)
 if k=='ama':
