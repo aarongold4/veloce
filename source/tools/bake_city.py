@@ -96,6 +96,10 @@ if cl:
     for c in cl:
         c=np.array(c);s=resample(c,3)if len(c)>1 else c;tg=np.gradient(s,axis=0);pts.append(s);nr.append(np.stack([tg[:,1],-tg[:,0]],1)) # left normal in (x,south) frame: east->north(-y)
     pts=np.vstack(pts);nr=np.vstack(nr);CT=cKDTree(pts);yy,xx=np.mgrid[0:H:4,0:W:4];g=np.stack([xx.ravel()*res+gx0,yy.ravel()*res+gy0],1);d,ii=CT.query(g);side=((g-pts[ii])*nr[ii]).sum(1);s4=np.where(side<0,d,-d).reshape(yy.shape);seaD=cv2.resize(s4.astype(np.float32),(W,H),interpolation=cv2.INTER_LINEAR);sea=(seaD>0).astype(np.uint8)*255
+    if k=='ama':
+        # the mapped coastline stops at both ends of the bay; past it the elevation data says what is water
+        yy,xx=np.mgrid[0:H,0:W];X_=xx*res+gx0;Y_=yy*res+gy0;out_=(X_<pts[:,0].min()+40)|(X_>pts[:,0].max()-40);wt=D(X_,Y_)<=.8;w2=cv2.morphologyEx(wt.astype(np.uint8),cv2.MORPH_OPEN,np.ones((9,9),np.uint8))>0
+        m_=np.where(out_,w2,seaD>0);sg_=((edt(m_)-edt(~m_))*res).astype(np.float32);near_=np.clip((np.abs(X_-np.clip(X_,pts[:,0].min()+400,pts[:,0].max()-400)))/200,0,1).astype(np.float32);seaD=seaD*(1-near_)+sg_*near_;sea=(seaD>0).astype(np.uint8)*255;del yy,xx,X_,Y_
     print('sea frac',sea.mean()/255,'route on sea?',seaD[((q[:,1]-gy0)/res).astype(int),((q[:,0]-gx0)/res).astype(int)].max())
 def sdf(m,R=8.):
     a=m>127
@@ -128,8 +132,11 @@ if k=='ama':
         lat=(X-q[i,0])*-tan[i,1]+(Y-q[i,1])*tan[i,0];seaw=lat*ss[i]>0
         e0=HW+3.9;x=np.maximum(d-e0,0);N=noise(X,Y)
         h=h+N*np.clip(sl-.28,0,1)*9*np.clip((d-HW-2)/16,0,1)*(sd<-3)
+        # headlands away from the road come down to the sea as broken slopes, not as a curtain
+        far=np.clip((d-70)/90,0,1);inl=np.maximum(-sd,0);lim=3+inl*(1.15+.45*np.sin(X*.021+Y*.013)+.25*np.sin(X*.057-Y*.049))+N*np.clip(inl/14,0,1)*5+np.maximum(inl-55,0)*3
+        h=np.where((sd<=0)&(far>0),h+(np.minimum(h,lim)-h)*far,h)
         # mountain side: a rock cut that leans back in steps; sea side: falls away so the view stays open
-        x5=np.maximum(x-3.6,0);cut=R+.9+x*.12+x5*2.7+N*np.clip(x5/5,0,1)*2.2;h_m=np.minimum(np.maximum(h,R+.7+x*.3),cut)
+        x5=np.maximum(x-3.6,0);cut=R+.9+x*.12+x5*2.7+N*np.clip(x5/5,0,1)*2.2;h_m=np.minimum(np.maximum(h,R+.7+x*.3-np.maximum(x-34,0)*1.1),cut)
         h_s=np.where(x<70,np.minimum(h,R-.9-x*.55+N*np.clip(x/6,0,1)*1.6),np.minimum(h,R+2+(x-70)*.6));h_s=np.maximum(h_s,np.where(sd>0,-14,R-1.2-x*3.4))
         h2=np.where(seaw,h_s,h_m);bl=np.clip((d-e0)/1.4,0,1);h2=np.where(sd>0,np.minimum(h2,h),h2)
         return np.where(d<e0,R-.14,R-.14+(h2-R+.14)*np.where(bl>0,.35+.65*bl,0)),d
@@ -138,6 +145,11 @@ if k=='ama':
         dx=max(cx-q[:,0].max(),0);c=[cx+cs/2,cy+cs/2];dd=T.query(c)[0]
         if dd-cs*.71>2500:return
         if cs>64 and dd<cs*1.05:
+            for a_ in(0,cs/2):
+                for b_ in(0,cs/2):node(cx+a_,cy+b_,cs/2)
+            return
+        g_=np.linspace(0,cs,9);A_,B_=np.meshgrid(cx+g_,cy+g_);c_=sample(seaD,A_,B_)
+        if cs>128 and dd<1900 and c_.min()<20 and c_.max()>-60:
             for a_ in(0,cs/2):
                 for b_ in(0,cs/2):node(cx+a_,cy+b_,cs/2)
             return
