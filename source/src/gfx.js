@@ -1,0 +1,34 @@
+// Shared uniforms, material patching and atmosphere.
+import * as T from 'three';
+export const G={uTime:{value:0},uSun:{value:new T.Vector3(0,1,0)},uFogA:{value:new T.Color()},uFogB:{value:new T.Color()},uFogD:{value:.0008},uFogH:{value:.004},uWet:{value:0},uNight:{value:0},uRefl:{value:null},uReflM:{value:new T.Matrix4()},uReflOn:{value:0},uRes:{value:new T.Vector2(1,1)}};
+const PARS=`uniform float uTime,uFogD,uFogH,uWet,uNight,uReflOn;uniform vec3 uSun,uFogA,uFogB;uniform vec2 uRes;varying vec3 vW;
+vec3 atmos(vec3 c,vec3 p){vec3 v=p-cameraPosition;float d=length(v);v/=d;float h=exp(-max(0.,p.y)*uFogH);float f=1.-exp(-d*uFogD*mix(.45,1.,h));float s=pow(max(0.,dot(v,uSun)),6.);return mix(c,mix(uFogA,uFogB,s),f);}
+float hash1(float n){return fract(sin(n)*43758.5453);}float hash2(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float vnoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash2(i),hash2(i+vec2(1,0)),f.x),mix(hash2(i+vec2(0,1)),hash2(i+vec2(1,1)),f.x),f.y);}
+float fbm(vec2 p){return vnoise(p)*.5+vnoise(p*2.03+7.)*.25+vnoise(p*4.1+3.)*.125+vnoise(p*8.2)*.0625;}
+`;
+export function patch(m,{key='',uniforms={},vpars='',vert='',vnorm='',fpars='',color='',rough='',metal='',normal='',emis='',after='',out=''}={}){
+  const prev=m.onBeforeCompile;const has=prev&&prev!==T.Material.prototype.onBeforeCompile;
+  m.onBeforeCompile=(s,r)=>{if(has)prev(s,r);Object.assign(s.uniforms,G,uniforms);
+    s.vertexShader='varying vec3 vW;uniform float uTime;\n'+vpars+'\n'+s.vertexShader.replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\n'+vnorm).replace('#include <begin_vertex>','#include <begin_vertex>\n'+vert).replace('#include <project_vertex>',`#include <project_vertex>
+    {vec4 w4=vec4(transformed,1.);
+    #ifdef USE_INSTANCING
+    w4=instanceMatrix*w4;
+    #endif
+    vW=(modelMatrix*w4).xyz;}`);
+    let f=PARS+fpars+'\n'+s.fragmentShader;const R=(a,b)=>{if(b)f=f.replace(a,a+'\n'+b)};
+    R('#include <color_fragment>',color);R('#include <roughnessmap_fragment>',rough);R('#include <metalnessmap_fragment>',metal);R('#include <normal_fragment_maps>',normal);R('#include <emissivemap_fragment>',emis);R('#include <aomap_fragment>',after);
+    f=f.replace('#include <opaque_fragment>',out+'\n#include <opaque_fragment>\ngl_FragColor.rgb=atmos(min(gl_FragColor.rgb,vec3(18.)),vW);').replace('#include <fog_fragment>','');s.fragmentShader=f};
+  const ck=has?m.customProgramCacheKey():'';m.customProgramCacheKey=()=>ck+key;return m}
+const tl=new T.TextureLoader();export let ANISO=8;
+export function tex(n,{srgb=false,rep=true,aniso=ANISO,flip=true}={}){return new Promise((ok,no)=>tl.load('a/t/'+n+'.webp',t=>{if(srgb)t.colorSpace=T.SRGBColorSpace;if(rep)t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=aniso;t.flipY=flip;t.needsUpdate=true;ok(t)},undefined,no))}
+export async function pbr(n){const [d,o,a]=await Promise.all([tex(n+'_diff',{srgb:true}),tex(n+'_nor'),tex(n+'_arm')]);return {d,n:o,a}}
+export async function img(n){const i=new Image();i.src='a/t/'+n+'.webp';await i.decode();return i}
+// slice a vertical strip into a texture array
+export async function arrayTex(name,layers,srgb){const i=await img(name),w=i.width,h=i.height/layers;const c=document.createElement('canvas');c.width=w;c.height=i.height;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(i,0,0);const src=x.getImageData(0,0,w,i.height).data,d=new Uint8Array(w*h*4*layers);
+  for(let l=0;l<layers;l++)for(let y=0;y<h;y++)d.set(src.subarray((l*h+h-1-y)*w*4,(l*h+h-y)*w*4),(l*h+y)*w*4);
+  const t=new T.DataArrayTexture(d,w,h,layers);t.format=T.RGBAFormat;t.colorSpace=srgb?T.SRGBColorSpace:'';t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.wrapS=t.wrapT=T.MirroredRepeatWrapping;t.generateMipmaps=true;t.anisotropy=ANISO;t.needsUpdate=true;return t}
+export function sky(t,o){const m=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{t:{value:t},rot:{value:o.rot},M:{value:o.M},gain:{value:new T.Color(...o.gain)},...G},vertexShader:'varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.);gl_Position=p.xyww;}',
+  fragmentShader:`varying vec3 d;uniform sampler2D t;uniform float rot,M,uFogD;uniform vec3 gain,uFogA,uFogB,uSun;void main(){vec3 v=normalize(d);float e=asin(clamp(v.y,-1.,1.));float u=atan(v.z,v.x)/6.2831853+.5+rot;float vv=(1.5707963-max(e,.004))/(3.14159265*.53);vec2 uv=vec2(fract(u),1.-vv);
+  vec2 dx=dFdx(vec2(u,vv)),dy=dFdy(vec2(u,vv));if(abs(dx.x)>.5)dx.x=0.;if(abs(dy.x)>.5)dy.x=0.;vec3 c=pow(textureGrad(t,uv,dx,dy).rgb,vec3(2.6))*M*gain;float s=max(0.,dot(v,uSun));c+=uFogB*pow(s,900.)*${(o.disc||0).toFixed(1)};float h=exp(-max(v.y,0.)*${o.haze.toFixed(1)});c=mix(c,mix(uFogA,uFogB,pow(s,6.)),h*${o.hz.toFixed(2)});gl_FragColor=vec4(c,1.);}`});
+  const s=new T.Mesh(new T.IcosahedronGeometry(1,5),m);s.frustumCulled=false;s.renderOrder=-10;s.scale.setScalar(5000);return s}

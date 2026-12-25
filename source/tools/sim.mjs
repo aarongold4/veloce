@@ -1,0 +1,8 @@
+// headless physics check
+import fs from 'fs';import {Track} from '../veloce/source/src/track.js';import {Player,Rival} from '../veloce/source/src/physics.js';
+const spec={hp:702,mass:1430,top:335,grip:1.14,drive:'RWD',idle:1000,red:8850};
+for(const k of ['tyo','tlv','ama']){const t=new Track(JSON.parse(fs.readFileSync(`../veloce/a/city/${k}.json`)));const r=new Rival(t,{...spec,hp:640,top:325},.92,1);r.place(60,0);let T=0;while(r.dist<60+t.len-(t.loop?0:120)&&T<400){r.step(1/120,[],null,1,true);T+=1/120}console.log(k,'len',t.len,'AI',T.toFixed(1),'s avg',(t.len/T*3.6).toFixed(0),'km/h','maxk',Math.max(...t.k.map(Math.abs)).toFixed(3),'vmin',Math.min(...t.v).toFixed(1));
+ for(const as of [2,1]){const p=new Player(t,spec,k==='tyo');p.assist=as;p.reset(60,0);let T=0,hits=0,mx=0;const d0=p.dist;while(p.dist-d0<t.len-(t.loop?0:120)&&T<400){let i={th:1,br:0,st:0};if(as===1){// scripted human: steer to line, brake for corners
+   const a=t.at(p.pr.s+Math.max(8,p.u*.6));const e=Math.atan2(a.x-a.tz*a.line*.8-p.x,a.z+a.tx*a.line*.8-p.z)-p.yaw;const w=Math.atan2(Math.sin(e),Math.cos(e));i.st=w>.03?-1:w<-.03?1:0;let vm=99;for(let q=0;q<130;q+=6)vm=Math.min(vm,Math.sqrt((t.at(p.pr.s+q).v*.88)**2+2*7*q));if(p.u>vm){i.th=0;i.br=p.u>vm+1.5?1:0}}
+  p.step(i,1/120);if(p.hit>1.5)hits++;p.hit=0;mx=Math.max(mx,p.u);T+=1/120;if(!isFinite(p.x)){console.log('NaN');break}}console.log('  assist',as,T.toFixed(1),'s hits',hits,'max',(mx*3.6).toFixed(0),'lap',p.lap,'gear',p.gear,'rpm',p.rpm|0)}
+ const p=new Player(t,spec,false);p.assist=0;p.reset(100,0);let q=0;while(p.u<27.8&&q<20){p.step({th:1,br:0,st:0},1/120);q+=1/120}console.log('  0-100',q.toFixed(2))}
