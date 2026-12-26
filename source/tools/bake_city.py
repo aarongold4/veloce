@@ -129,6 +129,8 @@ def sdf(m,R=8.):
     d=(edt(a)-edt(~a))*res;return np.clip(127.5+d/R*127.5,0,255).astype(np.uint8)
 gm[road>0]=0;sm[sea>0]=0
 G4=np.dstack([sdf(road),sdf(gm),sdf(sm,24.),sdf(sea,24.)])
+if k=='lax':# paved ground around shops, hotels and offices
+    pv_=fill([list(max([h_:=b[0].buffer(9)],key=lambda g:g.area).exterior.coords) for b in B if b[1].get('building') in('retail','commercial','hotel','office','yes','church','industrial') and b[0].area>120]);pv_[gm>0]=0;G4[...,2]=sdf(pv_,8.)
 Image.fromarray(G4[...,:3]).save(f'{k}_ground.png');Image.fromarray(G4[...,3]).save(f'{k}_sea.png')
 Image.fromarray(np.vstack([G4[...,:3],np.dstack([G4[...,3]]*3)])).save(f'{k}_g.webp',quality=90)
 out['ground']=dict(x0=float(gx0),y0=float(gy0),w=W,h=H,res=res)
@@ -270,6 +272,7 @@ if k!='tyo':
         pg=pg.simplify(.35);seed=rng.randrange(1,251);area=pg.area
         h=4. if '_base' in t else levels(own_,keepB[own_][0].area,t,d);r_=random.Random(own_*31+5)
         nm=t.get('name:en',t.get('name',''))
+        if k=='lax' and nm in('TCL Chinese Theatre','El Capitan Theatre','El Capitan Entertainment Centre','First National Bank of Hollywood','Capitol Records Building'):continue
         if kk=='tlv':fam=1 if h<(21 if k!='lax' else 19) else (3 if h<46 or rng.random()<.35 else rng.choice([4,5,6]))
         else:fam=rng.choice([0,0,2]);
         if t.get('building') in('mosque','church'):fam=7
@@ -282,11 +285,14 @@ if k!='tyo':
         th=TH(ex[:,0],ex[:,1]);base=float(th.max() if k=='ama' else th.mean());lo=float(th.min())-1.2
         if k=='ama':base=float(min(th.max()-.8,th.min()+(8.5 if d<120 else 4.2)));h=max(h,4)
         if '_base' in t:base=lo=t['_base']
-        top=base+h
+        top=base+h;step_dn=False
+        if k=='lax' and float(th.max()-th.min())>1.2 and h<40:
+            if h<18 and t.get('building') in('house','residential','detached','yes','garages','garage','semidetached_house'):top=float(th.max())+(3.4 if (h<9 or own_%3==0) else 6.7)
+            nd=max(1,math.ceil((top-float(th.min())-.4)/3.3));base=top-nd*3.3;h=nd*3.3;step_dn=True
         if nm:lm.append((nm,round(c.x),round(c.y),round(h),round(d)))
-        stucco=(k=='ama' and fam in(0,2)) or (kk=='tlv' and fam==1 and d<(240 if k!='lax' else 460));shop=kk=='tlv' and (rng.random()<.62 if k!='lax' else (t.get('building') in('retail','commercial','yes','hotel') and rng.random()<.9 and h<60));bstyle=rng.random();nf=int(round(h/3.3))
+        stucco=(k=='ama' and fam in(0,2)) or (kk=='tlv' and fam==1 and d<(240 if k!='lax' else 460));shop=kk=='tlv' and (rng.random()<.62 if k!='lax' else (t.get('building') in('retail','commercial','yes','hotel') and rng.random()<.9 and h<60));bstyle=rng.random();nf=int(round(h/3.3));shop=shop and not step_dn
         skirt=k=='ama' and stucco and h<15 and area>(20 if '_base' in t else 60) and rng.random()<(.62 if d<120 and '_base' not in t else .8);hip=False
-        house=k=='lax' and stucco and not shop and h<13 and area<420 and t.get('building') in('house','residential','detached','semidetached_house','yes','bungalow')
+        house=k=='lax' and stucco and not shop and (h<13 or step_dn) and area<420 and t.get('building') in('house','residential','detached','semidetached_house','yes','bungalow')
         if house or (k=='lax' and stucco and h<11 and area<620 and r_.random()<.45):skirt=not shop or r_.random()<.3
         if skirt:
             mr0=pg.minimum_rotated_rectangle;hip=mr0.geom_type=='Polygon' and area/mr0.area>.8 and area<460 and rng.random()<(.6 if d<120 else .8)
@@ -348,6 +354,7 @@ if k!='tyo':
                             if k=='lax' and not(shop and f_==0):
                                 y_=base+f_*3.3
                                 if y_<lo+.5 or rng.random()<.04:continue
+                                if step_dn and float(TH([mx+nr_[0]*.4],[my+nr_[2]*.4])[0])>y_+.45:continue
                                 if f_==0 and i_==int(seed)%nb and not skirt:continue
                                 ap=t.get('building') in('apartments','hotel') and bal and bstyle<.34 and i_%2==0 and f_>0
                                 MOD.append((mx,y_,my,ang,(6 if bstyle<.2 else 3) if ap else (33 if (int(seed)+i_)%3==0 or L/nb>4.4 else 34 if int(seed)%6==1 else 32),seed))
@@ -537,6 +544,17 @@ else:
         tr.append((x,y,13 if rng.random()<.8 else 7))
     print('far scrub',len(tr)-a0)
     exec(open('rockface.py').read())
+if k=='lax':# keep the two theatres in view from the road
+    def shut(x,y):
+        i=int(T.query([x,y])[1]);s_=i*2;l_=-(x-q[i,0])*tan[i,1]+(y-q[i,1])*tan[i,0];return (5964<s_<6022 and l_>0) or (5866<s_<5932 and l_<0)
+    n0_=len(tr);tr=[t for t in tr if not shut(t[0],t[1]) or (t[2]==1 and int(t[0])%3==0 and T.query([t[0],t[1]])[0]<13)];out['bill']=[b_ for b_ in out['bill'] if not shut(b_[0],b_[2])];print('cleared',n0_-len(tr))
+if k in('ama','lax'):
+    rg_=np.random.default_rng(9);m_=1100000 if k=='ama' else 900000;ii=rg_.integers(0,n,m_);oo_=rg_.choice([-1,1],m_)*(HW+(1.9 if k=='ama' else 6.2)+rg_.random(m_)**1.5*(62 if k=='ama' else 46));gx=q[ii,0]-tan[ii,1]*oo_+rg_.normal(0,.9,m_);gy=q[ii,1]+tan[ii,0]*oo_+rg_.normal(0,.9,m_)
+    ok_=(T.query(np.c_[gx,gy])[0]>HW+(1.7 if k=='ama' else 5.6))&(sample(bd,gx,gy)>.8)&(sample(seaD,gx,gy)<-3 if k=='ama' else (sample(rd,gx,gy)<70)&(sample(pv_,gx,gy)==0))
+    pn=.5+.5*np.sin(gx*.23+1.7*np.sin(gy*.11))*np.sin(gy*.27+1.3*np.sin(gx*.13));ok_&=rg_.random(m_)<.25+.75*pn;gx,gy=gx[ok_],gy[ok_]
+    e_=1.2;hx_=(TH(gx+e_,gy)-TH(gx-e_,gy))/(2*e_);hy_=(TH(gx,gy+e_)-TH(gx,gy-e_))/(2*e_);sl_=np.hypot(hx_,hy_);ok_=(sl_<1.0)&((sl_>.05) if k=='lax' else True)
+    if k=='ama':ok_&=RK.query(np.c_[gx,gy],distance_upper_bound=.7)[0]>.69
+    gx,gy=gx[ok_],gy[ok_];nT=min(len(gx),150000 if k=='ama' else 70000);gx,gy=gx[:nT],gy[:nT];np.stack([gx,TH(gx,gy)-.06,gy],1).astype('f4').tofile(f'/home/claude/veloce/a/city/{k}_grass.bin');print('grass',nT)
 xs=np.array([t[0] for t in tr]);ys=np.array([t[1] for t in tr]);hs=TH(xs,ys);LH=globals().get('LH',{})
 if k=='ama':
     s_=np.hypot(TH(xs+2,ys)-TH(xs-2,ys),TH(xs,ys+2)-TH(xs,ys-2))/4;hs=hs-np.clip(s_*.75,0,1.5)

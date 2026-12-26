@@ -23,7 +23,7 @@ ss_=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1))
 hs_=HH-RR[:,None]
 w=ss_(.55,1.05,gaussian_filter(slp,(2.5,1.2)))*ss_(1.2,4.2,BD)*ss_(0,3.,lim[:,None]-V)
 chg=np.abs(np.gradient(ss.astype(float)))>0;cd=edt(~chg)*2;w*=ss_(4,16,np.interp(sg_,np.arange(n)*2,cd))[:,None]
-ed=np.minimum(sg_,sg_[-1]-sg_);w*=ss_(0,10,ed)[:,None];w=gaussian_filter(w,(1.2,.6))
+ed=np.minimum(sg_,sg_[-1]-sg_);w*=ss_(0,10,ed)[:,None];w=gaussian_filter(w,(4,1.6))*ss_(.45,.8,gaussian_filter(slp,(2.5,1.2)))
 # big forms: buttresses and chimneys, slabs that step back along the bedding, then the scans' relief
 but=fb(U/13,V/38+HH*0,11);chim=np.abs(fb(U/7.5+.35*vn2(U/9,V/9,5),V/30,21)-.5);bed=HH+1.6*fb(U/22,V/22,31)+U*.05
 bs=3.1;bf=(bed/bs)%1;bid=np.floor(bed/bs);jut=vn2(U/6+bid*17.3,bid*3.7,41);step_=(jut-.35)*ss_(0,.10,bf)*ss_(1,.86,bf)
