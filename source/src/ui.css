@@ -28,7 +28,10 @@ h1,.big{font:italic 800 clamp(56px,10.5vw,148px)/.84 'Barlow Condensed';letter-s
 #cred{position:absolute;left:clamp(190px,calc(4vw + 130px),230px);top:32px;color:var(--mut);font-size:17px}
 
 #dmg{position:absolute;right:270px;bottom:34px;font:700 17px 'Barlow Condensed',sans-serif;color:#f4f2ec;text-shadow:0 1px 4px #000a}#dmg i{display:block;width:120px;height:6px;margin-bottom:5px;background:linear-gradient(90deg,#ff8a1c var(--d,0%),#0008 var(--d,0%))}#dmg.bad i{background:linear-gradient(90deg,#ff2d18 var(--d,0%),#0008 var(--d,0%))}#dmg b{font-weight:700}#dmg[hidden]{display:none}@media(max-width:700px){#dmg{right:auto;left:20px;bottom:auto;top:96px}}
-body.driver .sp,body.driver #dmg{display:none}
+body.driver .sp{display:none}
 
 #fail{position:fixed;inset:0;z-index:60;background:#07080b;display:grid;place-content:center;padding:clamp(20px,6vw,80px)}#fail[hidden]{display:none}#fail>div{max-width:640px}#fail h1{font:italic 800 clamp(34px,5vw,60px)/1 'Barlow Condensed',sans-serif;margin:0 0 18px;text-wrap:balance}#fail p{font-size:20px;line-height:1.45;margin:0 0 26px;color:#c9ccd3}
 #fail ol{margin:0 0 28px;padding-left:1.3em;font-size:20px;line-height:1.45;color:#eceae4}#fail li{margin:0 0 18px}#fail .cp,#fail code{display:block;margin-top:8px;padding:9px 14px;font:600 18px/1.2 ui-monospace,Menlo,monospace;color:#fff;background:#20232b;border:1px solid #4a4f5c;border-radius:4px;cursor:pointer;user-select:all}#fail .cp:hover{background:#2c303a}
+
+#dmg small{display:block;font-weight:500;font-size:16px;color:#e6e6e8}#fix{position:absolute;left:50%;top:21%;transform:translateX(-50%);width:240px;text-align:center;font:italic 800 28px/1 'Barlow Condensed'}#fix[hidden]{display:none}#fix i{display:block;height:7px;margin-top:9px;background:linear-gradient(90deg,#5dff8f var(--f,0%),#0009 var(--f,0%))}
+body.driver #dmg:not([hidden]){display:block;right:28px;bottom:28px}@media(pointer:coarse){#dmg small{display:none}#touch .f{right:20px;bottom:120px!important;width:72px!important;height:72px!important;font-size:19px!important}}

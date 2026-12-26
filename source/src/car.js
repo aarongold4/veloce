@@ -154,6 +154,8 @@ export async function makeCar(id,spec,lod=0){
       const D=dents.uDent.value,V=dents.uDir.value;let i=-1;for(let q=0;q<ND;q++)if(V[q].w>0&&Math.hypot(D[q].x-px,D[q].z-pz)<.45)i=q;if(i<0)i=car.nd++%ND;const s=Math.min(1,.3+j*.075),dp=Math.min(.24,.03+j*.017),o=V[i].w>0;
       D[i].set(px,py,pz,Math.min(.82,Math.max(o?D[i].w:0,.4+j*.032)));V[i].set(-x*dp+(o?V[i].x*.6:0),-dp*.12,-z*dp+(o?V[i].z*.6:0),Math.min(1.1,s+(o?V[i].w*.5:0)))
       const pl=body.getObjectByName('plate');if(pl&&pz*pl.position.z>0&&Math.abs(px)<.7&&Math.abs(z)>.5)pl.visible=false;const L=Math.hypot(V[i].x,V[i].z);if(L>.3){V[i].x*=.3/L;V[i].z*=.3/L}V[i].x=Math.max(-.13,Math.min(.13,V[i].x));},
+    // part-way through a repair: every dent is pulled out by the same share
+    ease(k){for(const v of dents.uDir.value)v.multiplyScalar(k)},hurt(){return dents.uDir.value.some(v=>v.w>.01)},
     mend(){car.nd=0;const pl=body.getObjectByName('plate');if(pl)pl.visible=true;for(const v of dents.uDir.value)v.set(0,0,0,0)},view(cb){const sh=!!cb?.shell;for(const o of body.children)if(o!==cb?.group&&o!==cab?.group){if(o===bodyM){o.visible=true;mat.colorWrite=mat.depthWrite=!cb||sh}else if(o===gl)o.visible=!cb||sh;else if(o===wg)o.visible=!!car.spec.wing&&(!cb||sh);else o.visible=!cb}for(const w of wheels)w.hub.visible=!cb;car.inside(sh?cb.eye:null)},inside(e){const u=mat.userData.u.uIn.value;if(e)u.set(e.x,e.y,e.z,1);else u.w=0},setSpec(s){car.spec=s;if(wg)wg.visible=!!s.wing;applySpec([mat,wm],s,d);smM.color.set(s.rim)}};car.setSpec(spec);return car}
 
 // One light mesh for a whole parked car: body, glass and wheels together.

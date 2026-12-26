@@ -45,5 +45,8 @@ export class Audio{
     this.rv=this.rv.filter(r=>{if(r.used)return 1;r.v.stop();setTimeout(()=>r.p.disconnect(),700)})}
   hush(){if(this.c)this.m.gain.setTargetAtTime(0,this.c.currentTime,.08)}
   hit(v){if(!this.c||!this.on)return;const g=Math.min(.8,.14+v*.055);this.burst(150+v*22,.7,g,.28,'lowpass',this.m,this.br);this.burst(900+Math.random()*500,1.4,g*.35,.11,'bandpass',this.m);if(v>4)this.burst(3400,.8,g*.22,.35,'bandpass',this.m)}
+  // an air wrench rattling, a panel popping back, and the last bolt
+  wrench(){if(!this.c||!this.on)return;for(let i=0;i<7;i++)setTimeout(()=>{this.burst(1500+Math.random()*500,3,.16,.035,'bandpass',this.m);this.burst(190,1,.16,.04,'lowpass',this.m,this.br)},i*33)}
+  pop(last){if(!this.c||!this.on)return;this.burst(last?240:320,1.4,.5,.12,'lowpass',this.m,this.br);this.burst(last?2100:1250,5,.22,last?.22:.09,'bandpass',this.m)}
   beep(f,l=.16){if(!this.c||!this.on)return;const c=this.c,o=c.createOscillator(),g=c.createGain();o.frequency.value=f;g.gain.setValueAtTime(.13,c.currentTime);g.gain.exponentialRampToValueAtTime(.001,c.currentTime+l);o.connect(g).connect(this.m);this.m.gain.setTargetAtTime(this.on?.85:0,c.currentTime,.01);o.start();o.stop(c.currentTime+l)}
 }
