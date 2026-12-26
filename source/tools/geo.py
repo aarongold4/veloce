@@ -1,5 +1,5 @@
 import json,math,heapq,numpy as np
-CFG={'tyo':dict(o=(35.6590,139.7480)),'tlv':dict(o=(32.0720,34.7665)),'ama':dict(o=(40.6270,14.5900))}
+CFG={'tyo':dict(o=(35.6590,139.7480)),'tlv':dict(o=(32.0720,34.7665)),'ama':dict(o=(40.6270,14.5900)),'lax':dict(o=(34.0995,-118.3530))}
 def proj(k):
     la0,lo0=CFG[k]['o'];kx=111320*math.cos(math.radians(la0))*1.0009;ky=110950
     return lambda la,lo:((lo-lo0)*kx,-(la-la0)*ky)

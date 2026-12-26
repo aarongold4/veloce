@@ -1,7 +1,7 @@
 import sys,io,pickle,urllib.request,random,cv2;from geo import *;from PIL import Image
 from scipy.ndimage import gaussian_filter1d,gaussian_filter,map_coordinates,distance_transform_edt as edt
 from scipy.spatial import cKDTree;import mapbox_earcut as earcut;from shapely.geometry import Polygon,LineString,Point;from shapely.ops import polygonize,unary_union
-k=sys.argv[1];P=proj(k);els=load(k);rng=random.Random(7);loop=k!='ama'
+k=sys.argv[1];P=proj(k);els=load(k);rng=random.Random(7);loop=k!='ama';kk='tlv' if k=='lax' else k
 # ---- route
 r=[tuple(p) for p in json.load(open(f'route_{k}.json'))];o=[r[0]]
 for p in r[1:]:
@@ -16,14 +16,20 @@ q=resample(r,2,False)
 i=0
 while i<len(q):
     j=min(len(q)-1,i+210)
-    c=[t for t in range(i+20,j) if np.hypot(*(q[t]-q[i]))<(24 if k!='ama' else 3) and (t-i)*2>np.hypot(*(q[t]-q[i]))*2.2]
-    if c and k!='ama':q=np.vstack([q[:i+1],q[c[-1]:]])
+    c=[t for t in range(i+20,j) if np.hypot(*(q[t]-q[i]))<(24 if k in('tyo','tlv') else 3) and (t-i)*2>np.hypot(*(q[t]-q[i]))*2.2]
+    if c and k in('tyo','tlv'):q=np.vstack([q[:i+1],q[c[-1]:]])
     i+=1
-q=resample(q,2,loop);md='wrap' if loop else 'nearest';sg={'tyo':6.5,'tlv':7.5,'ama':3.4}[k]
+q=resample(q,2,loop);md='wrap' if loop else 'nearest';sg={'tyo':6.5,'tlv':7.5,'ama':3.4,'lax':3.6}[k]
 q=gaussian_filter1d(q,sg,axis=0,mode=md);q=resample(q,2,loop);q=gaussian_filter1d(q,2,axis=0,mode=md);q=resample(q,2,loop)
 q=q[::-1].copy() if k=='tyo' else q
 if k=='tyo':q=np.roll(q,-595,axis=0)
-n=len(q);HW={'tyo':7.6,'tlv':6.6,'ama':5.2}[k]
+if k=='lax':# open up the hairpins until a car can take them
+    for it in range(400):
+        tg=np.roll(q,-1,0)-np.roll(q,1,0);an=np.unwrap(np.arctan2(tg[:,1],tg[:,0]));cu=np.abs(np.gradient(an))/2;cu[:2]=cu[2];cu[-2:]=cu[-3];w_=gaussian_filter1d((cu>1/16.).astype(float),5,mode='wrap')
+        if cu.max()<1/14.:break
+        w_=np.clip(w_*3,0,1)[:,None];q=q*(1-w_)+gaussian_filter1d(q,4,axis=0,mode='wrap')*w_;q=resample(q,2,True)
+    print('relaxed',it)
+n=len(q);HW={'tyo':7.6,'tlv':6.6,'ama':5.2,'lax':6.6}[k]
 tan=np.roll(q,-1,0)-np.roll(q,1,0)
 if not loop:tan[0]=q[1]-q[0];tan[-1]=q[-1]-q[-2]
 tan/=np.hypot(*tan.T)[:,None];ang=np.unwrap(np.arctan2(tan[:,1],tan[:,0]));cur=np.gradient(ang)/2;print(k,'len',n*2,'min radius',1/np.abs(cur).max())
@@ -33,7 +39,7 @@ z=14
 def tilexy(la,lo):
     N=2**z;return (lo+180)/360*N,(1-math.asinh(math.tan(math.radians(la)))/math.pi)/2*N
 inv=lambda x,y:(CFG[k]['o'][0]-y/110950,CFG[k]['o'][1]+x/(111320*math.cos(math.radians(CFG[k]['o'][0]))*1.0009))
-pad=2600 if k=='ama' else 500
+pad=2600 if k in('ama','lax') else 500
 x0,y0=q.min(0)-pad;x1,y1=q.max(0)+pad
 def dem():
     a=tilexy(*inv(x0,y0));b=tilexy(*inv(x1,y1));tx0,ty0,tx1,ty1=int(a[0]),int(a[1]),int(b[0]),int(b[1]);I=np.zeros(((ty1-ty0+1)*256,(tx1-tx0+1)*256))
@@ -46,11 +52,22 @@ def dem():
         N=2**z;px=((lo+180)/360*N-tx0)*256-.5;py=((1-np.arcsinh(np.tan(np.radians(la)))/math.pi)/2*N-ty0)*256-.5
         return map_coordinates(I,[py,px],order=1,mode='nearest')
     return f
-D=dem() if k=='ama' else None
+D=dem() if k in('ama','lax') else None
 if k=='ama':
-    ry=D(q[:,0],q[:,1]);print('route elev',ry.min(),ry.max());ry=np.maximum(gaussian_filter1d(ry,38,mode='nearest'),7)
+    ry=D(q[:,0],q[:,1]);print('route elev',ry.min(),ry.max());ry=np.maximum(gaussian_filter1d(ry,30,mode='nearest'),7)
+    # the real coast road never climbs harder than about 8 %: spikes in the elevation data are not hills
+    G_=.075*2;lo,hi=ry.copy(),ry.copy()
+    for a_,b_ in((range(1,n),-1),(range(n-2,-1,-1),1)):
+        for i in a_:lo[i]=min(lo[i],lo[i+b_]+G_);hi[i]=max(hi[i],hi[i+b_]-G_)
+    ry=np.maximum(gaussian_filter1d((lo+hi)/2,14,mode='nearest'),7);print('steepest',np.abs(np.diff(ry)).max()/2)
 else:ry=np.zeros(n)
 if k=='tlv':ry=1.6*np.sin(np.arange(n)/n*2*np.pi*3)+.9*np.sin(np.arange(n)/n*2*np.pi*7+1);ry-=ry.min()
+if k=='lax':
+    gX,gY=np.meshgrid(np.arange(x0,x1,10),np.arange(y0,y1,10));DG=gaussian_filter(D(gX,gY),2.2);Dm=lambda x,y:map_coordinates(DG,[(np.asarray(y,float)-y0)/10,(np.asarray(x,float)-x0)/10],order=1,mode='nearest')
+    ry=Dm(q[:,0],q[:,1]);print('elev',ry.min(),ry.max());ry=gaussian_filter1d(ry,16,mode='wrap');G_=.10*2;lo,hi=np.tile(ry,3),np.tile(ry,3);N_=len(lo)
+    for a_,b_ in((range(1,N_),-1),(range(N_-2,-1,-1),1)):
+        for i in a_:lo[i]=min(lo[i],lo[i+b_]+G_);hi[i]=max(hi[i],hi[i+b_]-G_)
+    ry=gaussian_filter1d((lo+hi)[n:2*n]/2,10,mode='wrap');Z0=float(ry.min())-1;ry-=Z0;print('steepest',np.abs(np.diff(ry)).max()/2,'climb',ry.max())
 out=dict(k=k,loop=loop,step=2,hw=HW,pts=[[round(a,2),round(h,2),round(b,2)] for (a,b),h in zip(q,ry)])
 # ---- polygons
 def geom(e):
@@ -83,6 +100,10 @@ for e in els:
     if e['type']=='way' and w and t.get('tunnel')!='yes' and not (k=='tyo' and t.get('highway')=='motorway'):
         ln=t.get('lanes');w=max(w,int(ln)*3.2 if ln and ln.isdigit() else 0);cv2.polylines(road,[px([P(p['lat'],p['lon']) for p in e['geometry']])],False,255,max(1,int(round(w/res))),shift=3)
 cv2.polylines(road,[px(q)],loop,255,int(round((HW*2+1)/res)),shift=3)
+if k=='lax':
+    for e in els:
+        if e.get('tags',{}).get('amenity')=='parking':
+            for g_ in geom(e):cv2.fillPoly(road,[px(g_)],255,lineType=cv2.LINE_8,shift=3)
 gr=[];sand=[]
 for e in els:
     t=e.get('tags',{})
@@ -101,6 +122,7 @@ if cl:
         yy,xx=np.mgrid[0:H,0:W];X_=xx*res+gx0;Y_=yy*res+gy0;out_=(X_<pts[:,0].min()+40)|(X_>pts[:,0].max()-40);wt=D(X_,Y_)<=.8;w2=cv2.morphologyEx(wt.astype(np.uint8),cv2.MORPH_OPEN,np.ones((9,9),np.uint8))>0
         m_=np.where(out_,w2,seaD>0);sg_=((edt(m_)-edt(~m_))*res).astype(np.float32);near_=np.clip((np.abs(X_-np.clip(X_,pts[:,0].min()+400,pts[:,0].max()-400)))/200,0,1).astype(np.float32);seaD=seaD*(1-near_)+sg_*near_;sea=(seaD>0).astype(np.uint8)*255;del yy,xx,X_,Y_
     print('sea frac',sea.mean()/255,'route on sea?',seaD[((q[:,1]-gy0)/res).astype(int),((q[:,0]-gx0)/res).astype(int)].max())
+if not cl:seaD=np.full((H,W),-500.,np.float32)
 def sdf(m,R=8.):
     a=m>127
     if not a.any():return np.zeros((H,W),np.uint8)
@@ -181,6 +203,15 @@ else:TH=lambda x,y:np.zeros_like(np.asarray(x,float))
 if k=='tlv':
     def TH(x,y):
         d,i=T.query(np.stack([np.asarray(x,float),np.asarray(y,float)],-1).reshape(-1,2));return ry[i].reshape(np.shape(x))
+if k=='lax':
+    def TH(x,y):
+        x,y=np.asarray(x,float),np.asarray(y,float);d,i=T.query(np.stack([x,y],-1).reshape(-1,2));d=d.reshape(x.shape);t=np.clip((d-HW-5)/34,0,1);t=t*t*(3-2*t);return ry[i].reshape(x.shape)*(1-t)+(Dm(x,y)-Z0)*t
+    hx=np.arange(gx0,gx1+10,10);hy=np.arange(gy0,gy1+10,10);A_,B_=np.meshgrid(hx,hy);out['hg']=dict(w=len(hx),h=len(hy),d=[int(v) for v in np.round((Dm(A_,B_)-Z0)*20).ravel()])
+    # the hills behind the city and the plain in front of it, coarse
+    fx=np.arange(-6400,6401,80.);fy=np.arange(-5200,3001,80.);
+    def far():
+        global z;z0_=z;z=12;ox0,oy0,ox1,oy1=x0,y0,x1,y1;g=globals();g['x0'],g['y0'],g['x1'],g['y1']=-6500,-5300,6500,3100;f=dem();g['x0'],g['y0'],g['x1'],g['y1']=ox0,oy0,ox1,oy1;A,B=np.meshgrid(fx,fy);h=f(A,B)-Z0;z=z0_;return h
+    FH=far();out['far']=dict(x0=-6400,y0=-5200,s=80,w=len(fx),h=len(fy),d=[int(v) for v in np.round(FH).ravel()]);print('far hills',FH.min(),FH.max())
 # ---- infill lots (Tel Aviv): small apartment houses where the map leaves bare ground beside the road
 if k=='tlv':
     from shapely.strtree import STRtree as _ST
@@ -217,7 +248,7 @@ if k!='tyo':
         except:h=None
         try:lv=float(t.get('building:levels',''))
         except:lv=None
-        if h is None:h=lv*3.3 if lv else ({'tlv':r_.choice([3,4,4,4,5,5,6]),'ama':r_.choice([2,2,3,3,4])}[k]*3.3 if area>45 else 3.4)
+        if h is None:h=lv*3.3 if lv else ({'lax':r_.choice([1,1,2,2]),'tlv':r_.choice([3,4,4,4,5,5,6]),'ama':r_.choice([2,2,3,3,4])}[k]*3.3 if area>45 else 3.4)
         if k=='ama' and t.get('name:en',t.get('name','')) not in('Campanile del Duomo','Duomo di Amalfi') and t.get('building') not in('mosque','church'):h=min(h,3.3*r_.choice([2,3,3,4] if d<120 else [1,2,2,2,3]))
         return h
     TOP=[]
@@ -230,7 +261,7 @@ if k!='tyo':
     sub_=0
     for own_,(pg,t) in enumerate(keepB):
         c=pg.centroid;d=pg.exterior.distance(line) if not pg.intersects(line) else 0
-        if d>(560 if k=='tlv' else 900):continue
+        if d>(560 if kk=='tlv' else 900):continue
         if pg.intersects(cor):
             pg=pg.difference(cor)
             if pg.is_empty:dropped+=1;continue
@@ -239,7 +270,7 @@ if k!='tyo':
         pg=pg.simplify(.35);seed=rng.randrange(1,251);area=pg.area
         h=4. if '_base' in t else levels(own_,keepB[own_][0].area,t,d);r_=random.Random(own_*31+5)
         nm=t.get('name:en',t.get('name',''))
-        if k=='tlv':fam=1 if h<21 else (3 if h<46 or rng.random()<.35 else rng.choice([4,5,6]))
+        if kk=='tlv':fam=1 if h<(21 if k!='lax' else 19) else (3 if h<46 or rng.random()<.35 else rng.choice([4,5,6]))
         else:fam=rng.choice([0,0,2]);
         if t.get('building') in('mosque','church'):fam=7
         var=rng.randrange(3);layer=fam*3+var if fam<4 else 12+fam-4
@@ -247,13 +278,16 @@ if k!='tyo':
         fh=3.3;h=max(1,round(h/fh))*fh if h>5 else h
         ex=np.array(pg.exterior.coords)[:-1]
         if Polygon(ex).exterior.is_ccw:ex=ex[::-1] # want outward normals consistent (x east,y south)
+        if k=='lax' and t.get('building') in('house','residential','detached','bungalow') and h<13:h=3.3 if h<8 else 6.6
         th=TH(ex[:,0],ex[:,1]);base=float(th.max() if k=='ama' else th.mean());lo=float(th.min())-1.2
         if k=='ama':base=float(min(th.max()-.8,th.min()+(8.5 if d<120 else 4.2)));h=max(h,4)
         if '_base' in t:base=lo=t['_base']
         top=base+h
         if nm:lm.append((nm,round(c.x),round(c.y),round(h),round(d)))
-        stucco=(k=='ama' and fam in(0,2)) or (k=='tlv' and fam==1 and d<240);shop=k=='tlv' and rng.random()<.62;bstyle=rng.random();nf=int(round(h/3.3))
+        stucco=(k=='ama' and fam in(0,2)) or (kk=='tlv' and fam==1 and d<(240 if k!='lax' else 460));shop=kk=='tlv' and (rng.random()<.62 if k!='lax' else (t.get('building') in('retail','commercial','yes','hotel') and rng.random()<.9 and h<60));bstyle=rng.random();nf=int(round(h/3.3))
         skirt=k=='ama' and stucco and h<15 and area>(20 if '_base' in t else 60) and rng.random()<(.62 if d<120 and '_base' not in t else .8);hip=False
+        house=k=='lax' and stucco and not shop and h<13 and area<420 and t.get('building') in('house','residential','detached','semidetached_house','yes','bungalow')
+        if house or (k=='lax' and stucco and h<11 and area<620 and r_.random()<.45):skirt=not shop or r_.random()<.3
         if skirt:
             mr0=pg.minimum_rotated_rectangle;hip=mr0.geom_type=='Polygon' and area/mr0.area>.8 and area<460 and rng.random()<(.6 if d<120 else .8)
         # flat roofs often carry a smaller top storey set back behind a terrace
@@ -311,7 +345,15 @@ if k!='tyo':
                                 MOD.append((mx,base+f_*3.3,my,ang,12,seed));continue
                             if i_==door and f_==0 and base>=lo+.9:
                                 MOD.append((mx,base,my,ang,14,seed));continue
-                            if k=='tlv' and f_==0:
+                            if k=='lax' and not(shop and f_==0):
+                                y_=base+f_*3.3
+                                if y_<lo+.5 or rng.random()<.04:continue
+                                if f_==0 and i_==int(seed)%nb and not skirt:continue
+                                ap=t.get('building') in('apartments','hotel') and bal and bstyle<.34 and i_%2==0 and f_>0
+                                MOD.append((mx,y_,my,ang,(6 if bstyle<.2 else 3) if ap else (33 if (int(seed)+i_)%3==0 or L/nb>4.4 else 34 if int(seed)%6==1 else 32),seed))
+                                if f_>0 and rng.random()<.03:MOD.append((mx+ux_*1.3,y_,my+uy_*1.3,ang,5,seed))
+                                continue
+                            if kk=='tlv' and f_==0:
                                 if shop:MOD.append((mx,base,my,ang,7,seed)) if rng.random()<.5 else None
                                 elif rng.random()<.7:MOD.append((mx,base,my,ang,4,seed))
                                 continue
@@ -334,13 +376,13 @@ if k!='tyo':
             quad(a,b,lo,lo,top,top,uo,uo+reps,(lo-base)/hh,(top-base)/hh,layer if L>1.6 else 20,seed,nr_)
         seed=seed0
         # rooftop water tanks and solar panels
-        if k=='tlv' and d<150 and h<46 and area>70:
+        if kk=='tlv' and d<150 and h<46 and area>70 and not skirt:
             pi_=pg.buffer(-2)
             if not pi_.is_empty:
                 bx0,by0,bx1,by1=pi_.bounds
                 for _ in range(min(16,int(area/38)+1)):
                     X_,Y_=rng.uniform(bx0,bx1),rng.uniform(by0,by1)
-                    if pi_.contains(Point(X_,Y_)):MOD.append((X_,top-.7,Y_,2.9+rng.uniform(-.12,.12),8 if rng.random()<.72 else 9,seed))
+                    if pi_.contains(Point(X_,Y_)):MOD.append((X_,top-.7,Y_,2.9+rng.uniform(-.12,.12),8 if rng.random()<.72 else 9,seed)) if k!='lax' else None
                 if area>110:
                     q_=pi_.representative_point();MOD.append((q_.x,top-.7,q_.y,2.9,19,seed))
                     if rng.random()<.4 and pi_.contains(Point(q_.x+4,q_.y)):MOD.append((q_.x+4,top-.7,q_.y,2.9,20,seed))
@@ -384,8 +426,8 @@ if k!='tyo':
                 for _ in range(12):
                     u,v=rq.uniform(x0_,x1_),rq.uniform(z0_,z1_)
                     if in2.contains(Point(u,v).buffer(m)):return u,v
-            if k=='ama':
-                for _ in range(rq.choice([1,1,2])):
+            if k=='ama' or skirt:
+                for _ in range(rq.choice([1,1,2] if k=='ama' else [0,1,1])):
                     s_=spot(.35)
                     if s_:w_=rq.uniform(.5,.85);h_=rq.uniform(1.5,2.3);bx(s_[0],s_[1],w_,w_*.8,top-.7,top+h_ if (skirt or hip) else top+h_*.6,an_,25);bx(s_[0],s_[1],w_+.18,w_*.8+.18,(top+h_ if (skirt or hip) else top+h_*.6),(top+h_ if (skirt or hip) else top+h_*.6)+.12,an_,20)
             elif d>=70 and h<46 and area>80:
@@ -428,27 +470,35 @@ if k!='tyo':
             if np.dot(g,v[-3])<0:tri=[tri[0],tri[2],tri[1]]
             for p in tri:PP.append(p[:3]);UU.append(p[3:]);NN.append(v[-3]);LL.append(v[-2]);SS.append(v[-1])
     np.savez(f'{k}_b.npz',P=np.array(PP,'f4'),N=np.array(NN,'f4'),U=np.array(UU,'f4'),L=np.array(LL,'u1'),S=np.array(SS,'u1'));print('verts',len(PP))
+if k=='lax':
+    bb_=[];last_=-99;r3=random.Random(5)
+    for i in range(20,n-20):
+        if i-last_<26 or abs(cur[max(0,i-8):i+9]).max()>.006:continue
+        side=r3.choice([-1,1]);o=HW+r3.uniform(7.5,12);x,y=q[i,0]-tan[i,1]*o*side,q[i,1]+tan[i,0]*o*side;tp=max(cover(x+dx_,y+dy_,-1) for dx_ in(-5,0,5) for dy_ in(-3,0,3));g0=float(TH([x],[y])[0]);h_=max(tp-g0,0)
+        if h_>10.5 or r3.random()<.3:continue
+        last_=i;bb_.append([round(float(x),2),round(g0,2),round(float(y),2),round(max(h_+1.4,6.2),2),round(math.atan2(tan[i,0],tan[i,1])+side*.38,3),len(bb_)%6])
+    out['bill']=bb_;print('billboards',len(bb_))
 # ---- trees
 bt=unary_union([b[0] for b in B if b[0].distance(line)<60]) if k!='tyo' else None
 bm=fill([list(b[0].exterior.coords) for b in B]);bd=edt(bm==0)*res
 tr=[];rd=G4[...,0]
-if k=='tlv':
-    sD=edt(sm==0)*res;side_sand=lambda x,y:float(sample(sD,x,y))<70
-if k in('tyo','tlv'):
+if kk=='tlv':
+    sD=edt(sm==0)*res;side_sand=lambda x,y:k!='lax' and float(sample(sD,x,y))<70
+if kk in('tyo','tlv'):
     for side in(-1,1):
         for i in range(0,n,5 if k=='tyo' else 6):
             nx,ny=-tan[i,1],tan[i,0];off=HW+(4.1 if k=='tyo' else 3.9);x,y=q[i,0]+nx*off*side,q[i,1]+ny*off*side
             if T.query([x,y])[0]<HW+2.6 or sample(bd,x,y)<2.2 or sample(sea,x,y)>0:continue
-            tr.append((x,y,0 if k=='tyo' else (1 if side_sand(x,y) or rng.random()<.2 else 0)))
+            tr.append((x,y,0 if k=='tyo' else (1 if side_sand(x,y) or rng.random()<(.2 if k!='lax' else .66 if abs(cur[i])<.004 else .15) else 0)))
     ys,xs=np.where((gm>0)&(bd>4))
     for j in rng.sample(range(len(ys)),min(len(ys),4500 if k=='tyo' else 900)):
         x,y=xs[j]*res+gx0,ys[j]*res+gy0;d=T.query([x,y])[0]
         if d<HW+5 or d>300 or sample(sea,x,y)>0:continue
         if any(abs(x-a)+abs(y-b)<7 for a,b,_ in tr[-1200:]):continue
         tr.append((x,y,(0 if rng.random()<.8 else 2) if k=='tyo' else (1 if rng.random()<.55 else 2)))
-    if k=='tlv':
+    if kk=='tlv':
         c_=0;a0=len(tr)
-        while len(tr)-a0<620 and c_<40000:
+        while len(tr)-a0<(620 if k!='lax' else 2600) and c_<(40000 if k!='lax' else 90000):
             c_+=1;i=rng.randrange(n);o=rng.choice([-1,1])*(HW+6+rng.random()*95);x,y=q[i,0]-tan[i,1]*o,q[i,1]+tan[i,0]*o
             if T.query([x,y])[0]<HW+4.5 or float(sample(bd,x,y))<3.5 or sample(rd,x,y)>92 or sample(sea,x,y)>0 or sample(sm,x,y)>0 or any(abs(x-a)+abs(y-b)<6 for a,b,_ in tr):continue
             tr.append((x,y,rng.choice([0,0,2,2,1])))
@@ -486,51 +536,11 @@ else:
         if sample(seaD,x,y)>-5 or float(sample(bd,x,y))<4 or T.query([x,y])[0]<HW+16 or rng.random()>.25+clus(x*1.4+40,y*1.4)*1.1:continue
         tr.append((x,y,13 if rng.random()<.8 else 7))
     print('far scrub',len(tr)-a0)
-    # photoscanned cliff pieces against the mountain side: (name index, x, y, z, yaw, sx, sy)
-    PC=[('coastal_cliff_02',41,9.8,4.15),('mountainside',10.2,10.3,1.57),('namaqualand_cliff_02',20,7,2.19)];cl=[];i=6;cut_n=drop_n=0
-    while i<n-8:
-        sd=-ss[i];p=lambda j,o:(q[j,0]-tan[j,1]*o*sd,q[j,1]+tan[j,0]*o*sd)
-        X,Y=p(i,HW+11);hh=float(TH([X],[Y])[0])-ry[i];near=float(sample(bd,*p(i,HW+6)))
-        if hh<4.5 or near<6:i+=4;continue
-        kk=float(np.abs(cur[max(0,i-8):i+9]).max());r_=rng.random()
-        if kk<.02 and r_<.62:t_,sc=0,rng.uniform(.62,.85)
-        elif r_<.8:t_,sc=1,rng.uniform(.85,1.25)
-        else:t_,sc=2,rng.uniform(.7,.95)
-        L_=PC[t_][1]*sc;j=min(n-1,int(i+L_/4));sd=-ss[j];sy=sc*rng.uniform(1.05,1.45)
-        hm=min(float(TH([p(jj,HW+15)[0]],[p(jj,HW+15)[1]])[0])-ry[jj] for jj in (max(0,i-7),i,min(n-1,i+6),min(n-1,i+13)))
-        for row in range(4):
-            if row and min(hh,hm)<5+row*6.5:break
-            off=HW+1.9+PC[t_][3]*sc+row*2.5;X,Y=q[j,0]-tan[j,1]*off*sd,q[j,1]+tan[j,0]*off*sd
-            y_=float(ry[j]-.7+row*PC[t_][2]*sy*.72);bk=[];w_=PC[t_][1]*sc*.36
-            for a_ in(-w_,0,w_):
-                for b_ in(6.5,10,14):bk.append((X-tan[j,1]*b_*sd+tan[j,0]*a_,Y+tan[j,0]*b_*sd+tan[j,1]*a_))
-            bh=TH(np.array([b[0] for b in bk]),np.array([b[1] for b in bk])).reshape(3,3).max(1).min();top_=y_+PC[t_][2]*sy;sy_=sy
-            if top_>bh+1.4:
-                sy_=(bh+1.4-y_)/PC[t_][2];cut_n+=1
-                if sy_<.42*sy:
-                    drop_n+=1;continue
-            nx,ny=tan[j,1]*sd,-tan[j,0]*sd;cl.append([t_,round(float(X),2),round(float(ry[j]-.7+row*PC[t_][2]*sy*.72),2),round(float(Y),2),round(math.atan2(nx,ny)+rng.uniform(-.09,.09),3),round(sc*(1+.12*row),3),round(sy_,3)])
-        i+=max(3,int(L_/2*.74))
-    from scipy.spatial import cKDTree as KD
-    cp=[(c_[1],c_[3]) for c_ in cl];extra=0;cand=[]
-    for _ in range(90000):
-        i=rng.randrange(n);o=rng.choice([-1,1])*(HW+14+rng.random()**1.5*330);cand.append((q[i,0]-tan[i,1]*o,q[i,1]+tan[i,0]*o))
-    cand=np.array(cand);e=5.;gx_=(TH(cand[:,0]+e,cand[:,1])-TH(cand[:,0]-e,cand[:,1]))/(2*e);gy_=(TH(cand[:,0],cand[:,1]+e)-TH(cand[:,0],cand[:,1]-e))/(2*e);hz_=TH(cand[:,0],cand[:,1]);sl_=np.hypot(gx_,gy_);dq=T.query(cand)[0]
-    grid_={}
-    for (x,y),a_,b_,s_,h_,d_ in zip(cand,gx_,gy_,sl_,hz_,dq):
-        if s_<1.25 or d_<HW+13 or h_<-1 or float(sample(bd,x,y))<7:continue
-        kx=(int(x//15),int(y//15))
-        if any((kx[0]+u,kx[1]+v) in grid_ for u in(-1,0,1) for v in(-1,0,1)) and rng.random()<.94:continue
-        if kx in grid_:continue
-        t_=1 if rng.random()<.7 else 2;sc=rng.uniform(1.5,2.5);ph=PC[t_][2]*sc*1.1;up=float(TH([x+a_/s_*9],[y+b_/s_*9])[0])
-        if up<h_+ph*.5:continue
-        grid_[kx]=1;yaw=math.atan2(-a_,-b_)
-        cl.append([t_,round(float(x),2),round(float(h_-ph*.55),2),round(float(y),2),round(yaw+rng.uniform(-.2,.2),3),round(sc,3),round(sc*rng.uniform(.9,1.3),3)]);extra+=1
-    print('extra rock',extra,'lowered',cut_n,'dropped',drop_n)
-    out['cliffs']=dict(names=[c_[0] for c_ in PC],p=cl);print('cliff pieces',len(cl))
-xs=np.array([t[0] for t in tr]);ys=np.array([t[1] for t in tr]);hs=TH(xs,ys)
+    exec(open('rockface.py').read())
+xs=np.array([t[0] for t in tr]);ys=np.array([t[1] for t in tr]);hs=TH(xs,ys);LH=globals().get('LH',{})
 if k=='ama':
     s_=np.hypot(TH(xs+2,ys)-TH(xs-2,ys),TH(xs,ys+2)-TH(xs,ys-2))/4;hs=hs-np.clip(s_*.75,0,1.5)
+for i_,h_ in LH.items():hs[i_]=h_
 out['trees']=[[round(x,1),round(float(h),1),round(y,1),t] for (x,y,t),h in zip(tr,hs)];print('trees',len(tr))
 if k=='tyo':
     sg_=[];vm_=[]
@@ -548,7 +558,7 @@ if k=='tyo':
                     if rng.random()<.3:vm_.append([round(float(x-(-tan[i,1])*side*.55),2),round(float(y-tan[i,0]*side*.55),2),round(math.atan2(tan[i,1]*side,-tan[i,0]*side),3),rng.randrange(4)])
                     break
     out['signs']=sg_;out['vend']=vm_;print('signs',len(sg_),len(vm_))
-if k in('tyo','tlv'):
+if kk in('tyo','tlv'):
     pk=[];pr=[];gap=13 if k=='tyo' else 16;tk=cKDTree(np.array([(x,y) for x,y,_ in tr]))
     ok=lambda x,y,r:T.query([x,y])[0]>HW+2.2 and float(sample(bd,x,y))>r and sample(sea,x,y)==0
     for side in(-1,1):
@@ -559,7 +569,7 @@ if k in('tyo','tlv'):
                 if i>=n-2:break
                 o=HW+2.55;x,y=q[i,0]-tan[i,1]*o*side,q[i,1]+tan[i,0]*o*side
                 lamp=min(i%gap,gap-i%gap)<2 and ((1 if round(i/gap)%2 else -1)==side)
-                if ok(x,y,1.35) and not lamp and abs(cur[i])<.02 and not(k=='tlv' and sample(sm,x,y)>0):
+                if ok(x,y,1.35) and not lamp and abs(cur[i])<.02 and not(kk=='tlv' and sample(sm,x,y)>0):
                     a_=math.atan2(tan[i,0],tan[i,1])+(math.pi if side<0 else 0)+rng.uniform(-.02,.02);pk.append([round(float(x),2),round(float(TH([x],[y])[0]),2),round(float(y),2),round(a_,3),rng.randrange(6),rng.randrange(6)])
                 i+=3
             i+=rng.choice([2,4,7,12])
