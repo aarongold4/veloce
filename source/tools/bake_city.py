@@ -158,6 +158,22 @@ if k=='ama':
         m=33;X,Y=np.meshgrid(cx+np.linspace(0,cs,m),cy+np.linspace(0,cs,m));h,d=carve(X,Y);chunks.append((cx,cy,cs/32,m,h.astype(np.float32)))
     for cx in np.arange(math.floor(x0/1024)*1024,x1,1024):
         for cy in np.arange(math.floor(y0/1024)*1024,y1,1024):node(cx,cy,1024)
+    # the ground is only sampled every couple of metres, so between samples it can rise through the road: press those cells down
+    ln=[];
+    for i in range(n-1):
+        for t_ in(0,.5):
+            for l_ in np.arange(-HW-.9,HW+.95,.6):
+                tx_,ty_=tan[i]*(1-t_)+tan[i+1]*t_;px_,py_=q[i]*(1-t_)+q[i+1]*t_;ln.append((px_-ty_*l_,py_+tx_*l_,ry[i]*(1-t_)+ry[i+1]*t_))
+    ln=np.array(ln);fixed=0
+    for it in range(4):
+        for (cx,cy,s_,m_,h_) in chunks:
+            u=(ln[:,0]-cx)/s_;v=(ln[:,1]-cy)/s_;I=(u>=0)&(v>=0)&(u<m_-1)&(v<m_-1)
+            if not I.any():continue
+            u,v,Y=u[I],v[I],ln[I,2];a_,b_=u.astype(int),v.astype(int);fu,fv=u-a_,v-b_;H4=(h_[b_,a_],h_[b_,a_+1],h_[b_+1,a_],h_[b_+1,a_+1])
+            T_=np.where(fu+fv<1,H4[0]+(H4[1]-H4[0])*fu+(H4[2]-H4[0])*fv,H4[3]+(H4[2]-H4[3])*(1-fu)+(H4[1]-H4[3])*(1-fv));ex=T_-(Y-.13);B_=ex>0;fixed+=int(B_.sum())
+            for aa,bb,e in zip(a_[B_],b_[B_],ex[B_]):
+                for p_,r_ in((0,0),(1,0),(0,1),(1,1)):h_[bb+r_,aa+p_]-=e*.5+.02
+    print('road samples pressed',fixed)
     print('terrain chunks',len(chunks),'verts',sum(c[3]**2 for c in chunks));pickle.dump(chunks,open('ama_terr.pkl','wb'))
     out['terrain']=1
     TH=lambda x,y:carve(x,y)[0]

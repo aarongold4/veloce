@@ -37,12 +37,12 @@ vec3 shopf(sampler2D sgn,float r,float y,float H,float seed,vec3 rd,float dist,v
  {float ph=fract(h*61.3);vec2 a=vec2(gx-W*(.12+.7*ph),g.y-1.25);if(!door&&ph<.75&&abs(a.x)<.21&&abs(a.y)<.3){vec3 pc=ph<.2?vec3(.75,.72,.64):ph<.4?vec3(.62,.12,.08):ph<.6?vec3(.07,.20,.38):vec3(.78,.55,.10);vec2 b=a/vec2(.21,.3);float inkk=step(abs(b.x),.78)*step(.35,fract(b.y*4.5))*step(b.y,.1)+step(length(b-vec2(0.,.5)),.32);pc=mix(pc,vec3(.9)-pc*.7,inkk*.75);emi=pc*${k==='tyo'?'.30':'.10'};ro=.5;return pc*.5;}}
  float F=pow(1.-clamp(rd.z,0.,1.),4.);gls=1.;emi=col*(1.-.5*F)+glz(normalize(vWN),vec2(id,floor(gx/1.45)),1.);ro=.07;return vec3(.012);}
 // balcony, frame and curtain-wall towers
-vec3 tow(int kind,float bx,float y,float bw,float seed,vec3 rd,float dist,vec3 wc,inout vec3 emi,inout float ro){
+vec3 tow0(int kind,float bx,float y,float bw,float seed,vec3 rd,float dist,vec3 wc,inout vec3 emi,inout float ro){
  const float fh=3.2;vec3 v=vec3(rd.xy,max(rd.z,.10));vec2 id=vec2(floor(bx),floor(y/fh));vec2 p=vec2((bx-id.x)*bw,y-id.y*fh);float hs=hash1(seed*2.9+1.),h=hash2(id+seed*3.),h2=fract(h*19.7),h3=fract(h*53.3);ro=.8;emi=vec3(0.);
  float lit=step(.62,h);float farK=smoothstep(.12,.5,fwidth(y));vec3 day=vec3(.13,.11,.12);float F=pow(1.-clamp(rd.z,0.,1.),4.);vec3 sky=uFogA*(.10+.55*F);float aa=fwidth(y);vec3 c;
  if(kind==2){ // curtain wall
   float mu=bw/max(1.,floor(bw/1.4+.5));float ex=abs(fract(p.x/mu+.5)-.5)*mu;float w=max(.035,aa*.35);bool sp=p.y<.95;vec3 tint=hs<.35?vec3(.55,.75,.85):hs<.7?vec3(.75,.80,.80):vec3(.85,.72,.55);
-  float ba=smoothstep(.9,2.4,aa);vec3 rm=room(vec3(p,0.),v,vec3(bw,fh,7.),h2,lit,day,1.);float bl=step(h3,.45)*step(fh-(fh-.95)*fract(h3*7.),p.y);rm=mix(rm,vec3(.5,.5,.47)*(.18+.5*lit),bl*.85);if(sp)rm=tint*.05;
+  float ba=smoothstep(.9,2.4,aa);vec3 rm=room(vec3(p,0.),v,vec3(bw,fh,7.),h2,lit,day,1.);float bl=step(h3,.45)*step(fh-(fh-.95)*fract(h3*7.),p.y);rm=mix(rm,vec3(.5,.5,.47)*(.10+.42*lit)*mix(.72+.42*step(.4,fract(p.y/.075)),.9,smoothstep(.02,.06,aa)),bl*.85);if(sp)rm=tint*.05;
   rm*=mix(1.,.42,farK);emi=rm*mix(tint,vec3(1.,.86,.66),.35)*.8+glz(normalize(vWN),id*1.7+floor(p.x/mu),2.6)*tint+sky*tint*.35;gls=1.;c=vec3(.02);ro=.12;float m=max(step(ex,w),max(step(abs(p.y-.95),w),step(p.y,w*1.5)));if(m>.5){c=vec3(.30,.31,.32);emi=vec3(0.);ro=.4;}return c;}
  bool frame=kind==1;float D=frame?.62:1.55,sl=frame?.62:.30,fin=frame?.26:.11;vec3 white=mix(vec3(.80,.77,.71),wc,frame?.75:.35);white*=.86+.2*fbm(vec2(bx*bw*.5,y*.16)+seed);float st=smoothstep(.55,.85,fbm(vec2(bx*bw*1.7+seed,y*.12)));
  // some columns are plain wall with a punched window
@@ -60,4 +60,8 @@ vec3 tow(int kind,float bx,float y,float bw,float seed,vec3 rd,float dist,vec3 w
    else if(hs<.72){if(o.y<.98)c=mix(white,wc,.6)*(1.-.18*st)*(.92+.08*step(.5,fract(o.y/.5))),emi=vec3(0.),ro=.8;}
    else{float bar=step(abs(fract(o.x/.12)-.5)*.12,.011+aa*.12);bar=max(bar*smoothstep(.12,.03,aa)+.18*smoothstep(.03,.12,aa),step(1.03,o.y));c=mix(c,vec3(.035),bar);emi*=1.-bar;}}}
  return c;}
+vec3 tow(int kind,float bx,float y,float bw,float seed,vec3 rd,float dist,vec3 wc,inout vec3 emi,inout float ro){vec3 c=tow0(kind,bx,y,bw,seed,rd,dist,wc,emi,ro);float k=smoothstep(.45,1.7,max(fwidth(y),fwidth(bx)*bw));
+ // from far off glass is mostly sky, and the grid melts into the wall
+ float dk=step(dot(c,vec3(.333)),.16);emi+=dk*uFogA*mix(.10,.34,smoothstep(120.,600.,dist))*(kind==2?.6:1.)*(.75+.5*hash1(floor(y/3.2)*1.7+floor(bx)*3.1+seed));
+ vec3 w=mix(vec3(.80,.77,.71),wc,.5);if(kind!=2){c=mix(c,w*.52,k*.72);emi=mix(emi,uFogA*.10,k*.72);}else emi=mix(emi,uFogA*.28,k*.55);return c;}
 `;

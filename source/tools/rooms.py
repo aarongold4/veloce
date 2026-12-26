@@ -10,4 +10,13 @@ S=[('phone_shop',262,58,15),('phone_shop',5,56,17),('witsand_woolshop',285),('wi
  ('hotel_room',120),('hotel_room',315),('reading_room',307),('reading_room',150),('relax_inn_seaview_suite',285),('relax_inn_seaview_suite',112),('wooden_lounge',165),('kiara_interior',37),('artist_workshop',45),('artist_workshop',217)]
 old=cv2.imread('/home/claude/veloce/a/t/shops.webp') if __import__('os').path.exists('/home/claude/veloce/a/t/shops.webp') else cv2.imread('/home/claude/work/shops_old.png');cv2.imwrite('/home/claude/work/shops_old.png',old)
 L=[cv2.resize(old[14:500,i*512+6:i*512+506],(512,512),interpolation=cv2.INTER_AREA) for i in range(4)]+[view(*s) for s in S]
+def off(i):
+    o=cv2.imread(f'/home/claude/work/off/off{i}.png').astype(np.float32)/255;H=o.shape[0];o=cv2.resize(o[int(H*.072):],(512,512),interpolation=cv2.INTER_AREA);l=(o**2.2)@np.array([.07,.72,.21]);k=np.clip(.55/np.percentile(l,88),.7,3.);return (np.clip((o**2.2)*k,0,1)**(1/2.2)*255).astype(np.uint8)
+# paint out brand names
+for lay,R_ in {4:[(232,160,312,204),(100,160,170,212)],5:[(0,198,320,252)],11:[(0,288,120,319),(238,288,304,312),(296,180,319,222)],6:[(48,106,92,146)]}.items():
+    m=np.zeros((512,512),np.uint8)
+    for x0,y0,x1,y1 in R_:m[int(y0*1.6):int(y1*1.6),int(x0*1.6):int(x1*1.6)]=255
+    L[lay]=cv2.inpaint(L[lay].copy(),m,7,cv2.INPAINT_TELEA)
+L.append(None)
+for slot,i in zip((10,16,18,19,29,30),range(6)):L[slot]=off(i)
 cv2.imwrite('/home/claude/work/tex/rooms.png',np.vstack(L));cv2.imwrite('/home/claude/work/shots/rooms.jpg',np.vstack([np.hstack([cv2.resize(L[r*6+c],(320,320)) if r*6+c<len(L) else np.zeros((320,320,3),np.uint8) for c in range(6)]) for r in range(5)]));print(len(L))

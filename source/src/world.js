@@ -47,7 +47,7 @@ const TKY=JN+`vec3 tky(int L,vec2 vb,float seed,float along,float y,vec2 sl,floa
  float rst=smoothstep(.55,.85,fbm(vec2(along*1.5+seed,y*.10)));
  vec2 wp=vec2(along,y);
  if(L==105){base=h3<.5?vec3(.30,.13,.085):h3<.75?vec3(.42,.27,.17):vec3(.20,.17,.15);c=base*wt(5,wp,2.);c*=.8+.32*vnoise(wp*.9);ro=.6;}
- else if(L==100){c=h2_<.4?wt(3,wp,2.):h2_<.7?wt(6,wp,2.):wt(4,wp,2.1);c=base*mix(vec3(1.),c,h2_<.4?1.5:1.25);c*=.80+.30*n1;ro=.42;}
+ else if(L==100){c=h2_<.4?wt(3,wp,2.):h2_<.7?wt(3,wp,1.3):wt(4,wp,2.1);c=base*mix(vec3(1.),c,h2_<.4?1.5:1.25);c*=.80+.30*n1;ro=.42;}
  else if(L==101){float a=h1<.35?1.:h1<.7?.55:.2;c=vec3(.62,.63,.64)*a;c=mix(c,base,.35);c*=1.-.6*max(jn(vb.x*1.+.5,.012),jn(vb.y+.27,.010));c*=.93+.1*n2;ro=.34;}
  else if(L==102){c=vec3(.40,.39,.37)*(.80+.35*n1)*wt(h3<.5?1:2,wp,2.3);vec2 q=vec2(along/1.8,y/.9);c*=1.-.35*max(jn(q.x,.006),jn(q.y,.010));vec2 t=abs(fract(q*vec2(3.,1.5))-.5);c*=1.-.5*smoothstep(.04,.025,length(t*vec2(.6,.6)))*smoothstep(40.,15.,dist);c*=1.-.35*rst;}
  else if(L==103){c=mix(vec3(.05,.055,.06),vec3(.30,.31,.32),step(.6,h1));ro=.3;}
@@ -76,19 +76,17 @@ const TKY=JN+`vec3 tky(int L,vec2 vb,float seed,float along,float y,vec2 sl,floa
   if(L!=103)c*=1.-.3*step(.965,f.y);}
  return c;}
 `;
-const roomsTex=async()=>{G.uRooms.value??=await arrayTex('rooms',30,true)};
+const roomsTex=async()=>{G.uRooms.value??=await arrayTex('rooms',31,true)};
 const WL=`uniform highp sampler2DArray wl;vec3 wt(int l,vec2 p,float s){return texture(wl,vec3(p/s,float(l))).rgb/.36;}
 `;
-async function tokyoMat(W){await roomsTex();const [fc,fe,fm,wl,rf]=await Promise.all([arrayTex('jp_c',8,true,1),arrayTex('jp_e',8,true,1),arrayTex('jp_m',8,false,1),arrayTex('wall_tyo',8,true,1),tex('concrete_wall_006_diff',{srgb:true})]);
+async function tokyoMat(W){await roomsTex();const [wl,rf]=await Promise.all([arrayTex('wall_tyo',8,true,1),tex('concrete_wall_006_diff',{srgb:true})]);
   const m=new T.MeshStandardMaterial({roughness:.6,metalness:0,side:T.DoubleSide});
-  return patch(m,{key:'tyoC',uniforms:{sgn:{value:W.signTex},us:{value:1024},wl:{value:wl},fc:{value:fc},fe:{value:fe},fm:{value:fm},rf:{value:rf}},...BV,fpars:'uniform highp sampler2DArray fc,fe,fm;uniform sampler2D rf,sgn;flat varying vec2 vL;varying vec2 vB;varying vec3 vWN;varying float vH;vec3 emi;vec4 mt;float stl;\n'+WL+ROOM+PAL('tyo')+'uniform sampler2D sgn_;\n'.slice(0,0)+TKY+DEEP('tyo'),
+  return patch(m,{key:'tyoC',uniforms:{sgn:{value:W.signTex},us:{value:1024},wl:{value:wl},rf:{value:rf}},...BV,fpars:'uniform sampler2D rf,sgn;flat varying vec2 vL;varying vec2 vB;varying vec3 vWN;varying float vH;vec3 emi;vec4 mt;float stl;\n'+WL+ROOM+PAL('tyo')+'uniform sampler2D sgn_;\n'.slice(0,0)+TKY+DEEP('tyo'),
     color:`${wallUV} emi=vec3(0.);mt=vec4(.5,.5,.8,0.);stl=0.;float seed=vL.y;vec3 c=texture2D(rf,vW.xz*.12).rgb*.5;
-    gls=0.;int L=int(vL.x+.5);bool st=L>=100&&L<=106;if(!roof){${PX}if(st){c=tky(L,vB,seed,along,vH,sl,vn,Vd,tg,emi,mt,length(vW-cameraPosition));}else{float ly=floor(hash1(seed*1.7+2.)*7.999);float ts=ly<2.5?21.:ly>4.5&&ly<5.5?28.:42.;float nf=ly<2.5?6.:ly>4.5&&ly<5.5?8.:12.;
-      vec2 uv=vec2(along/ts+hash1(seed)*7.,(vH-4.9)/ts+floor(seed)/nf*3.);{float k=(ly<2.5?.42:.75)/ts*smoothstep(150.,50.,length(vW-cameraPosition));vec2 u0=uv;for(int i=0;i<4;i++){float h=texture(fm,vec3(uv,ly)).a*2.-1.;uv=mix(uv,u0-sl*(1.-h)*k,.7);}}c=texture(fc,vec3(uv,ly)).rgb;vec3 q=texture(fm,vec3(uv,ly)).rgb;mt=vec4(q,1.);vec3 e=texture(fe,vec3(uv,ly)).rgb;
-      vec2 id=floor(uv*nf);vec2 aa=fwidth(uv*nf);float far=clamp(max(aa.x,aa.y)*1.3-.2,0.,1.);float on=mix(step(.36,hash2(id*vec2(1.,3.)+seed))*step(.2,hash1(id.y*7.+seed)),.5,far);
-      vec3 tint=hash1(seed+4.)<.35?vec3(1.18,1.1,.98):hash1(seed+4.)<.7?vec3(.9,.97,1.06):vec3(1.05);c*=tint;c*=.75+.4*fbm(vec2(along*.35,vH*.09)+seed);
-      emi=e*e*on*(ly<2.5?1.25:2.1)*(.6+.7*hash2(id+seed*5.))*mix(vec3(1.),vec3(1.1,.95,.74),step(.5,hash1(seed+8.)));
-      {float near=smoothstep(210.,120.,length(vW-cameraPosition));if(near>0.){float wm=smoothstep(.05,.22,dot(e,vec3(.4)));float of=step(2.5,ly)*step(.35,hash1(seed+8.));float lt=mix(.05,1.,on);vec2 fq=fract(uv*nf);vec3 rv=vec3(-dot(Vd.xz,tg),-Vd.y,vn);vec3 rm=room(vec3(fq.x*3.5,fq.y*3.3,0.),rv,vec3(3.5,3.3,of>.5?7.:4.),hash2(id+seed),lt,vec3(.012,.014,.02),of);float cu=hash2(id*1.7+seed*2.);if(of<.5&&cu<.45){float open=.12+.3*fract(cu*13.);rm=mix(rm,vec3(.95,.72,.48)*lt*(.42+.16*sin(fq.x*95.)),smoothstep(open,open+.02,abs(fq.x-.5))*.9);}else if(of>.5&&cu<.4)rm=mix(rm,vec3(.7,.74,.75)*lt*(.35+.25*step(.45,fract(fq.y*26.))),step(1.-cu*1.6,fq.y)*.92);emi=mix(emi,rm*wm*1.15,near);}}
+    gls=0.;int L=int(vL.x+.5);bool st=L>=100&&L<=106;if(!roof){${PX}if(st){c=tky(L,vB,seed,along,vH,sl,vn,Vd,tg,emi,mt,length(vW-cameraPosition));}else{// everything else in the skyline: the same walls and rooms on a plain 3.3 m grid
+      float tq=hash1(seed*1.7+2.);int L2=tq<.40?103:tq<.62?101:tq<.84?100:102;vec2 vb=vec2(along/3.3+hash1(seed)*7.+400.,(vH-4.9)/3.6);c=tky(L2,vb,seed,along,vH,sl,vn,Vd,tg,emi,mt,length(vW-cameraPosition));
+      float k=smoothstep(.40,1.2,max(fwidth(vb.x),fwidth(vb.y)));if(k>0.&&vb.y>0.){float on=.35+.65*hash1(floor(vb.y*.25)*3.+seed);emi=mix(emi,mix(vec3(.17,.14,.09),vec3(.11,.13,.15),step(.5,hash1(seed+8.)))*on,k*.8);c=mix(c,c*.8+.01,k);}
+      vec2 uv=vb;vec2 id=floor(vb);const float nf=1.;
       if(vH>90.&&fract(uv.y*nf)>.92&&mod(id.y,14.)<1.)emi+=vec3(.2,.5,1.)*.5;}
       // street glow climbs the first floors
       c*=1.+.0*seed;{float up=step(.62,hash1(seed+12.));float bay=exp(-pow(abs(fract(along/7.)-.5)*3.6,2.));emi+=c*vec3(1.,.80,.56)*(.46*exp(-max(0.,vH-3.)*.075)+.045);emi+=c*mix(vec3(1.,.72,.42),vec3(.62,.78,1.),step(.55,hash1(seed+13.)))*up*bay*(.95*exp(-max(0.,vH-5.)*.06));}
