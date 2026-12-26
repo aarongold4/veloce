@@ -13,11 +13,11 @@ export async function cockpit(){const g=(await load()).scene.clone(true);const g
   // The Concept has cameras instead of door mirrors: a slim screen each side of the driver shows its own half of the road behind.
   const E=new T.Vector3(0,(1.005-FIT.gy)*FIT.S,(.26-FIT.mz)*FIT.S),scr=[];
   const rr=(w,h,r)=>{const s=new T.Shape();s.moveTo(-w/2+r,-h/2);s.lineTo(w/2-r,-h/2);s.quadraticCurveTo(w/2,-h/2,w/2,-h/2+r);s.lineTo(w/2,h/2-r);s.quadraticCurveTo(w/2,h/2,w/2-r,h/2);s.lineTo(-w/2+r,h/2);s.quadraticCurveTo(-w/2,h/2,-w/2,h/2-r);s.lineTo(-w/2,-h/2+r);s.quadraticCurveTo(-w/2,-h/2,-w/2+r,-h/2);return s};
-  for(const side of [1,-1]){const b=new T.Group();b.position.set(E.x+side*.43,E.y-.115,E.z+.66);const W1=.25,H1=.14;
+  for(const side of [1,-1]){const b=new T.Group();b.position.set(E.x+side*.50,E.y-.175,E.z+.62);const W1=.215,H1=.105;
     const shell=new T.Mesh(new T.ExtrudeGeometry(rr(W1+.022,H1+.022,.022),{depth:.016,bevelEnabled:true,bevelSize:.004,bevelThickness:.004,bevelSegments:3}),new T.MeshStandardMaterial({color:0x0b0c0e,roughness:.42,metalness:.3}));shell.position.z=-.021;
     const g=new T.PlaneGeometry(W1,H1),m=new T.ShaderMaterial({uniforms:{uRear:G.uRear,uRearOn:G.uRearOn,s:{value:side}},vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 v;uniform sampler2D uRear;uniform float uRearOn,s;void main(){vec2 u=vec2(s>0.?mix(.99,.43,v.x):mix(.57,.01,v.x),mix(.10,.92,v.y));vec3 c=texture2D(uRear,u).rgb*.92*uRearOn;vec2 e=min(v,1.-v);c*=smoothstep(0.,.035,e.x)*smoothstep(0.,.05,e.y);gl_FragColor=vec4(min(c,vec3(6.))+.004,1.);}'});
     const face=new T.Mesh(g,m);face.position.z=.0008;const arm=new T.Mesh(new T.CylinderGeometry(.009,.013,.16,10),shell.material);arm.position.set(0,-.135,-.05);arm.rotation.x=.45;b.add(shell,face,arm);
     // face the driver
     b.rotation.y=Math.atan2(E.x-b.position.x,E.z-b.position.z);b.rotation.order='YXZ';b.rotation.x=-Math.atan2(E.y-b.position.y,Math.hypot(E.x-b.position.x,E.z-b.position.z));scr.push(b);group.add(b)}
   return {hub:{p:new T.Vector3(0,(.655-FIT.gy)*FIT.S,(.94-FIT.mz)*FIT.S),phi:-.4225,r:.15},group,draw,lamp,steer(a){hub.quaternion.setFromAxisAngle(ax,a)},screens:true,exterior(v){for(const o of ext)o.visible=v;for(const o of scr)o.visible=v===true||v},shade(v){for(const o of [...ext,...inn])o.castShadow=v},paint(c){for(const m of paint)m.color.set(c)},
-    eye:new T.Vector3(0,(1.005-FIT.gy)*FIT.S,(.26-FIT.mz)*FIT.S),look:new T.Vector3(0,(.975-FIT.gy)*FIT.S,(2-FIT.mz)*FIT.S)}}
+    eye:new T.Vector3(0,(1.005-FIT.gy)*FIT.S+.055,(.26-FIT.mz)*FIT.S),look:new T.Vector3(0,(.975-FIT.gy)*FIT.S+.03,(2-FIT.mz)*FIT.S)}}

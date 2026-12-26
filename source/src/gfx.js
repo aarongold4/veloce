@@ -40,8 +40,14 @@ export async function arrayTex(name,layers,srgb,rep){const i=await img(name),w=i
   for(let l=0;l<layers;l++)for(let y=0;y<h;y++)d.set(src.subarray((l*h+h-1-y)*w*4,(l*h+h-y)*w*4),(l*h+y)*w*4);
   const t=new T.DataArrayTexture(d,w,h,layers);t.format=T.RGBAFormat;t.colorSpace=srgb?T.SRGBColorSpace:'';t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.wrapS=t.wrapT=rep?T.RepeatWrapping:T.MirroredRepeatWrapping;t.generateMipmaps=true;t.anisotropy=ANISO;t.needsUpdate=true;return t}
 export function sky(t,o){const m=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{t:{value:t},rot:{value:o.rot},M:{value:o.M},gain:{value:new T.Color(...o.gain)},...G},vertexShader:'varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.);gl_Position=p.xyww;}',
-  fragmentShader:`varying vec3 d;uniform sampler2D t;uniform float rot,M,uFogD;uniform vec3 gain,uFogA,uFogB,uSun;void main(){vec3 v=normalize(d);float e=asin(clamp(v.y,-1.,1.));float u=atan(v.z,v.x)/6.2831853+.5+rot;float vv=(1.5707963-max(e,.004))/(3.14159265*.53);vec2 uv=vec2(fract(u),1.-vv);
-  vec2 dx=dFdx(vec2(u,vv)),dy=dFdy(vec2(u,vv));if(abs(dx.x)>.5)dx.x=0.;if(abs(dy.x)>.5)dy.x=0.;vec3 c=pow(textureGrad(t,uv,dx,dy).rgb,vec3(2.6))*M*gain;${o.cap?`c*=min(1.,${o.cap.toFixed(3)}/max(.0001,max(c.r,max(c.g,c.b))));`:''}float s=max(0.,dot(v,uSun));c+=uFogB*pow(s,900.)*${(o.disc||0).toFixed(1)};float h=exp(-max(v.y,0.)*${o.haze.toFixed(1)});c=mix(c,mix(uFogA,uFogB,pow(s,6.)),h*${o.hz.toFixed(2)});gl_FragColor=vec4(c,1.);}`});
+  fragmentShader:`varying vec3 d;uniform sampler2D t;uniform float rot,M,uFogD,uNight,uTime;
+  float sh(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+  float sn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(sh(i),sh(i+vec2(1.,0.)),f.x),mix(sh(i+vec2(0.,1.)),sh(i+1.),f.x),f.y);}
+  float sfb(vec2 p){float a=.5,r=0.;for(int i=0;i<5;i++){r+=a*sn(p);p=mat2(1.6,1.2,-1.2,1.6)*p+7.3;a*=.5;}return r;}
+  uniform vec3 gain,uFogA,uFogB,uSun;void main(){vec3 v=normalize(d);float e=asin(clamp(v.y,-1.,1.));float u=atan(v.z,v.x)/6.2831853+.5+rot;float vv=(1.5707963-max(e,.004))/(3.14159265*.53);vec2 uv=vec2(fract(u),1.-vv);
+  vec2 dx=dFdx(vec2(u,vv)),dy=dFdy(vec2(u,vv));if(abs(dx.x)>.5)dx.x=0.;if(abs(dy.x)>.5)dy.x=0.;vec3 c=pow(textureGrad(t,uv,dx,dy).rgb,vec3(2.6))*M*gain;${o.cap?`c*=min(1.,${o.cap.toFixed(3)}/max(.0001,max(c.r,max(c.g,c.b))));`:''}float s=max(0.,dot(v,uSun));c+=uFogB*pow(s,900.)*${(o.disc||0).toFixed(1)};float h=exp(-max(v.y,0.)*${o.haze.toFixed(1)});c=mix(c,mix(uFogA,uFogB,pow(s,6.)),h*${o.hz.toFixed(2)});if(uNight>.5){// the city lights the bottom of the sky and the underside of thin cloud
+   vec3 e=normalize(d);float h=max(e.y,0.);vec2 cp=e.xz/(h+.16);float cl=smoothstep(.42,.78,sfb(cp*.75+uTime*.0015)*.72+sfb(cp*2.3+9.)*.34);float az=.72+.28*sin(atan(e.x,e.z)*2.+1.);c+=vec3(.050,.034,.026)*exp(-h*9.)*1.25*az+vec3(.030,.024,.026)*exp(-h*2.6)*az;c+=cl*vec3(.036,.029,.032)*exp(-h*1.7)*smoothstep(.0,.06,h);}
+  gl_FragColor=vec4(c,1.);}`});
   const s=new T.Mesh(new T.IcosahedronGeometry(1,5),m);s.frustumCulled=false;s.renderOrder=-10;s.scale.setScalar(5000);return s}
 
 // Where every car stands, so the road itself can darken under tyres and sills and glow behind the lamps.

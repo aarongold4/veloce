@@ -6,6 +6,7 @@ export function signRows(k){const L=ROWS[k],c=document.createElement('canvas');c
 // r: metres to the viewer's right along the wall, y: metres above the pavement, rd: view ray (right, up, into the wall)
 export const DEEP=k=>`
 float gls;
+const float ROOMOF[12]=float[12](${k==='tyo'?'0.,2.,1.,1.,0.,0.,0.,0.,1.,0.,3.,0.':'2.,2.,0.,1.,0.,0.,2.,3.,3.,3.,2.,1.'});
 vec2 boxT(vec2 p,vec2 v,vec2 S){return mix(-p/v,(S-p)/v,step(vec2(0.),v));}
 vec3 frameCol(float h){return h<.42?vec3(.035,.036,.04):h<.62?vec3(.50,.50,.48):h<.80?vec3(.17,.085,.04):h<.9?vec3(.03,.09,.07):vec3(.22,.05,.04);}
 vec3 shopf(sampler2D shops,sampler2D sgn,float r,float y,float H,float seed,vec3 rd,float dist,vec3 wc,inout vec3 emi,inout float ro){
@@ -28,7 +29,7 @@ vec3 shopf(sampler2D shops,sampler2D sgn,float r,float y,float H,float seed,vec3
  if(fr>.5){ro=.38;return fcol*(.8+.3*smoothstep(0.,Ht,g.y));}
  // the room: the photograph is hung on the walls of a box, so it opens up as the angle changes
  vec3 S=vec3(W,Ht,3.4),p=vec3(gx,g.y,0.);vec3 t3=mix(-p/v,(S-p)/v,step(vec3(0.),v));float tt=min(t3.x,min(t3.y,t3.z));vec3 q=p+v*tt;float d0=4.6,k1=d0/(d0+q.z);vec2 pv=vec2(W*.5,1.55)+(q.xy-vec2(W*.5,1.55))*k1*1.06;
- float idx=floor(fract(h*7.7)*3.999);float fx=clamp(pv.x/W,0.,1.);if(fract(h*5.3)<.5)fx=1.-fx;vec2 su=vec2((idx+.025+.95*fx)/4.,.055+.9*clamp(pv.y/Ht,0.,1.));vec3 sh=textureGrad(shops,su,dx/vec2(t*4.,Ht)*k1,dy/vec2(t*4.,Ht)*k1).rgb;
+ float idx=ROOMOF[int(floor(h3*11.999))];float fx=clamp(pv.x/W,0.,1.);if(fract(h*5.3)<.5)fx=1.-fx;vec2 su=vec2((idx+.025+.95*fx)/4.,.055+.9*clamp(pv.y/Ht,0.,1.));vec3 sh=textureGrad(shops,su,dx/vec2(t*4.,Ht)*k1,dy/vec2(t*4.,Ht)*k1).rgb;
  float open_=step(.12,fract(h*23.1));vec3 col=sh*(.22+sh)*${k==='tyo'?'1.45':'1.0'}*mix(.10,1.,open_)*mix(1.,.72,smoothstep(1.5,3.4,q.z));
  // posters taped inside the glass
  {float ph=fract(h*61.3);vec2 a=vec2(gx-W*(.12+.7*ph),g.y-1.25);if(!door&&ph<.75&&abs(a.x)<.21&&abs(a.y)<.3){vec3 pc=ph<.2?vec3(.75,.72,.64):ph<.4?vec3(.62,.12,.08):ph<.6?vec3(.07,.20,.38):vec3(.78,.55,.10);vec2 b=a/vec2(.21,.3);float inkk=step(abs(b.x),.78)*step(.35,fract(b.y*4.5))*step(b.y,.1)+step(length(b-vec2(0.,.5)),.32);pc=mix(pc,vec3(.9)-pc*.7,inkk*.75);emi=pc*${k==='tyo'?'.30':'.10'};ro=.5;return pc*.5;}}
