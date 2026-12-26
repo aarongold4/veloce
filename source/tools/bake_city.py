@@ -272,6 +272,7 @@ if k!='tyo':
         pg=pg.simplify(.35);seed=rng.randrange(1,251);area=pg.area
         h=4. if '_base' in t else levels(own_,keepB[own_][0].area,t,d);r_=random.Random(own_*31+5)
         nm=t.get('name:en',t.get('name',''))
+        if k=='tlv' and float(sample(sm,c.x,c.y))>0:continue
         if k=='lax' and nm in('TCL Chinese Theatre','El Capitan Theatre','El Capitan Entertainment Centre','First National Bank of Hollywood','Capitol Records Building'):continue
         if kk=='tlv':fam=1 if h<(21 if k!='lax' else 19) else (3 if h<46 or rng.random()<.35 else rng.choice([4,5,6]))
         else:fam=rng.choice([0,0,2]);
@@ -304,6 +305,40 @@ if k!='tyo':
                 mr_=in_.minimum_rotated_rectangle;cc=np.array(mr_.exterior.coords)[:4];ax=(cc[1]-cc[0]) if math.dist(cc[1],cc[0])>math.dist(cc[2],cc[1]) else (cc[2]-cc[1]);from shapely.affinity import translate as _tr
                 cut_=in_.intersection(_tr(in_,*(ax*r_.choice([-.42,-.3,.3,.42]))))
                 if cut_.geom_type=='Polygon' and cut_.area>20:keepB.append((cut_,{'building':'yes','_base':top-(.72 if h>6 else .02)}));sub_+=1
+        # the White City: smooth pale render, and balconies that run on round the corners
+        bh=k=='tlv' and stucco and 9<h<24 and 100<area<1000 and d<170 and '_base' not in t and r_.random()<.62;bzone=None
+        if k=='tlv':seed=(seed//5)*5 if bh else (seed if seed%5 else seed+1);seed=max(5,seed) if bh else seed
+        if bh:
+            if '_BT' not in globals():
+                from shapely.strtree import STRtree as _S2
+                _BT=_S2([b_[0] for b_ in B]);_BP=[b_[0] for b_ in B]
+            np_=q[int(T.query([c.x,c.y])[1])];fd=np.array([np_[0]-c.x,np_[1]-c.y]);fd/=np.linalg.norm(fd);ec=np.array(pg.exterior.coords);pr_=ec@fd;dep=min(r_.choice([2.2,4.5,6.5,9]),(pr_.max()-pr_.min())*.6);rg_b=pg.buffer(r_.choice([1.15,1.35,1.5]),quad_segs=5);w2=np.array([-fd[1],fd[0]]);o2=fd*(pr_.max()-dep);half=Polygon([o2-w2*200,o2+w2*200,o2+w2*200+fd*30,o2-w2*200+fd*30]);bz=rg_b.intersection(half).difference(pg)
+            if bz.geom_type!='Polygon' and not bz.is_empty:bz=max(bz.geoms,key=lambda g:g.area)
+            if not bz.is_empty and bz.area>5 and line.distance(bz)>HW+3.2 and not any(_BP[z_].intersects(bz) and _BP[z_].intersection(bz).area>.3 and _BP[z_].centroid.distance(c)>.5 for z_ in _BT.query(bz)):
+                bzone=bz.buffer(.15);bc=np.array(bz.exterior.coords);sty=r_.random();bn=0
+                for f_ in range(1,int(round(h/3.3))):
+                    y_=base+f_*3.3
+                    if f_==1 and sty>.8:continue
+                    for a,b in zip(bc[:-1],bc[1:]):
+                        L=math.dist(a,b)
+                        if L<.04:continue
+                        mx_,my_=(a[0]+b[0])/2,(a[1]+b[1])/2
+                        if pg.distance(Point(mx_,my_))<.04:continue
+                        nn=((b[1]-a[1])/L,0,-(b[0]-a[0])/L)
+                        if bz.contains(Point(mx_+nn[0]*.03,my_+nn[2]*.03)):nn=(-nn[0],0,-nn[2])
+                        def strip(lo_,hi_):
+                            quad(a,b,lo_,lo_,hi_,hi_,0,.02,.4,.4+(hi_-lo_)/3.3,20,seed,nn)
+                            a2=(a[0]-nn[0]*.14,a[1]-nn[2]*.14);b2=(b[0]-nn[0]*.14,b[1]-nn[2]*.14);quad(a2,b2,lo_,lo_,hi_,hi_,0,.02,.4,.4+(hi_-lo_)/3.3,20,seed,(-nn[0],0,-nn[2]))
+                            V.append(((a[0],hi_,a[1],0,0),(b[0],hi_,b[1],1,0),(b2[0],hi_,b2[1],1,.1),(a[0],hi_,a[1],0,0),(b2[0],hi_,b2[1],1,.1),(a2[0],hi_,a2[1],0,.1),(0,1,0),20,seed))
+                        if sty<.45:strip(y_-.22,y_+.56);strip(y_+.74,y_+.90)
+                        elif sty<.7:strip(y_-.22,y_+.92)
+                        else:strip(y_-.22,y_+.30);strip(y_+.52,y_+.62);strip(y_+.84,y_+.94)
+                        bn+=1
+                    A2=np.array(bz.exterior.coords)[:-1];T_=earcut.triangulate_float64(A2.astype(float),np.array([len(A2)],np.uint32)).reshape(-1,3)
+                    for tr3 in T_:
+                        p_=[A2[m] for m in tr3]
+                        for yy_,up__ in((y_-.22,-1),(y_-.02,1)):V.append(((p_[0][0],yy_,p_[0][1],0,0),(p_[1][0],yy_,p_[1][1],1,0),(p_[2][0],yy_,p_[2][1],1,.1),(p_[0][0],yy_,p_[0][1],0,0),(p_[2][0],yy_,p_[2][1],1,.1),(p_[2][0],yy_,p_[2][1],0,.1),(0,up__,0),20,seed))
+                BHN=globals().get('BHN',0)+1
         EDG=[]
         for a,b in zip(ex,np.roll(ex,-1,0)):
             L=math.dist(a,b)
@@ -334,7 +369,7 @@ if k!='tyo':
                     else:
                         ledge(top-.10,top+.03,.10)
                 if nb and d<(95 if k=='ama' else 70):
-                    ang=math.atan2(nr_[0],nr_[2]);bal=bstyle<.72 and L>6;stair=nb//2 if k=='tlv' and nb>=3 and int(seed)%5<2 else -1;door=int(seed)%nb if k=='ama' and nb>=2 else -1
+                    ang=math.atan2(nr_[0],nr_[2]);bal=bstyle<.72 and L>6;stair=nb//2 if k=='tlv' and nb>=3 and ((bh and (bzone is None or bzone.distance(Point((a[0]+b[0])/2+nr_[0]*.3,(a[1]+b[1])/2+nr_[2]*.3))>.4)) or (not bh and int(seed)%5<2)) else -1;door=int(seed)%nb if k=='ama' and nb>=2 else -1
                     ux_,uy_=(b[0]-a[0])/L,(b[1]-a[1])/L
                     # drainpipes at the party walls, meters at street level
                     if L>5 and not blocked(a[0]+ux_*.3+nr_[0]*.3,a[1]+uy_*.3+nr_[2]*.3,own_):
@@ -351,6 +386,15 @@ if k!='tyo':
                                 MOD.append((mx,base+f_*3.3,my,ang,12,seed));continue
                             if i_==door and f_==0 and base>=lo+.9:
                                 MOD.append((mx,base,my,ang,14,seed));continue
+                            if bh and not(shop and f_==0):
+                                y_=base+f_*3.3;inz=bzone is not None and bzone.distance(Point(mx+nr_[0]*.3,my+nr_[2]*.3))<.3
+                                if f_==0:MOD.append((mx,base,my,ang,37,seed));continue
+                                if rng.random()<.02:continue
+                                ty=35 if inz and (i_+int(seed//5))%3 else 36
+                                MOD.append((mx,y_,my,ang,ty,seed))
+                                if inz and d<80 and rng.random()<.35:oo=rng.uniform(-1.1,1.1);GREEN.append([round(float(mx+ux_*oo+nr_[0]*.95),2),round(float(y_+.1),2),round(float(my+uy_*oo+nr_[2]*.95),2),11])
+                                if not inz and rng.random()<.10:MOD.append((mx+ux_*1.45,y_,my+uy_*1.45,ang,5,seed))
+                                continue
                             if k=='lax' and not(shop and f_==0):
                                 y_=base+f_*3.3
                                 if y_<lo+.5 or rng.random()<.04:continue
@@ -548,6 +592,14 @@ if k=='lax':# keep the two theatres in view from the road
     def shut(x,y):
         i=int(T.query([x,y])[1]);s_=i*2;l_=-(x-q[i,0])*tan[i,1]+(y-q[i,1])*tan[i,0];return (5964<s_<6022 and l_>0) or (5866<s_<5932 and l_<0)
     n0_=len(tr);tr=[t for t in tr if not shut(t[0],t[1]) or (t[2]==1 and int(t[0])%3==0 and T.query([t[0],t[1]])[0]<13)];out['bill']=[b_ for b_ in out['bill'] if not shut(b_[0],b_[2])];print('cleared',n0_-len(tr))
+if k=='tlv':
+    def onsand(x,y):return float(sample(sm,x,y))>0 or (float(sample(sD,x,y))<14)
+    n0_=len(tr);tr=[t for t in tr if not (onsand(t[0],t[1]) and (t[2]!=1 or T.query([t[0],t[1]])[0]>HW+4.6))];print('off the sand',n0_-len(tr))
+    LH=globals().get('LH') or {}
+    for i in range(0,n):
+        o=HW+6.4;x,y=q[i,0]-tan[i,1]*o,q[i,1]+tan[i,0]*o;x2,y2=q[i,0]-tan[i,1]*(HW+24),q[i,1]+tan[i,0]*(HW+24)
+        if float(sample(sm,x2,y2))<=0 or i%14 not in(1,2,3,5,6,7):continue
+        LH[len(tr)]=float(TH([x],[y])[0])+.30;tr.append((x+rng.uniform(-.15,.15),y+rng.uniform(-.15,.15),12))
 if k in('ama','lax'):
     rg_=np.random.default_rng(9);m_=1100000 if k=='ama' else 900000;ii=rg_.integers(0,n,m_);oo_=rg_.choice([-1,1],m_)*(HW+(1.9 if k=='ama' else 6.2)+rg_.random(m_)**1.5*(62 if k=='ama' else 46));gx=q[ii,0]-tan[ii,1]*oo_+rg_.normal(0,.9,m_);gy=q[ii,1]+tan[ii,0]*oo_+rg_.normal(0,.9,m_)
     ok_=(T.query(np.c_[gx,gy])[0]>HW+(1.7 if k=='ama' else 5.6))&(sample(bd,gx,gy)>.8)&(sample(seaD,gx,gy)<-3 if k=='ama' else (sample(rd,gx,gy)<70)&(sample(pv_,gx,gy)==0))
@@ -597,12 +649,17 @@ if kk in('tyo','tlv'):
             pr.append([round(float(x),2),round(float(TH([x],[y])[0]),2),round(float(y),2),round(math.atan2(-tan[i,1]*-side,tan[i,0]*-side),3),rng.choice([0,0,1,2,3,3] if k=='tyo' else [0,1,2,2,3,4,4])])
     out['park']=pk;out['prop']=pr;print('parked',len(pk),'props',len(pr))
 if k=='tlv':
-    ys_,xs_=np.where((sm>0)&(sea==0));um=[]
-    for j in rng.sample(range(len(ys_)),min(len(ys_),9000)):
-        x,y=xs_[j]*res+gx0,ys_[j]*res+gy0;d_=T.query([x,y])[0];sd_=-float(seaD[ys_[j],xs_[j]])
-        if d_>190 or d_<HW+9 or sd_<9 or sd_>62:continue
-        if any((x-a)**2+(y-b)**2<20 for a,b,_ in um[-900:]):continue
-        if .5+.5*math.sin(x*.03+y*.022)+rng.uniform(-.25,.25)<.42:continue
-        um.append((round(float(x),1),round(float(y),1),rng.randrange(4)))
+    # sunshades stand in ruled blocks, as the beach attendants set them out, with lanes left open to the water
+    um=[];r7=random.Random(3)
+    for i in range(0,n):
+        s_=i*2
+        if (s_%148)>116:continue
+        for w_ in range(9):
+            if s_%4:break
+            o=HW+31+w_*4.3;x,y=q[i,0]-tan[i,1]*o,q[i,1]+tan[i,0]*o
+            if float(sample(sm,x,y))<=0 or float(sample(sea,x,y))>0 or -float(sample(seaD,x,y))<13 or T.query([x,y])[0]<HW+28:continue
+            if r7.random()<.10+.5*(math.sin(s_*.021+w_*.2)>.75):continue
+            if any((x-a_)**2+(y-b_)**2<12 for a_,b_,_ in um[-60:]):continue
+            um.append((round(float(x)+r7.uniform(-.2,.2),1),round(float(y)+r7.uniform(-.2,.2),1),(s_//148)%4))
     out['umb']=um;print('umbrellas',len(um))
-json.dump(out,open(f'{k}_city.json','w'));print('ok')
+print('bauhaus',globals().get('BHN'));json.dump(out,open(f'{k}_city.json','w'));print('ok')
