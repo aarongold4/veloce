@@ -50,13 +50,34 @@ P={
  'point2':dict(uL=(.20,-1,.03),lL=(.10,-1,.24),uR=(-.55,-.12,.83),lR=(-.42,.12,.90)),
  'wave':dict(uL=(.20,-1,.03),lL=(.10,-1,.22),uR=(-.62,.72,.10),lR=(.05,1,.10)),
  'wave2':dict(uL=(.20,-1,.03),lL=(.10,-1,.22),uR=(-.62,.72,.10),lR=(-.65,.78,.10)),
+ 'lean':dict(uL=(.34,-.78,.60),lL=(-.22,-.80,.62),uR=(-.34,-.78,.60),lR=(.22,-.80,.62),sp=(.03,1,.34),hd=(.02,1,.02),ct=.8),
+ 'lean2':dict(uL=(.36,-.80,.55),lL=(-.22,-.78,.66),uR=(-.34,-.78,.60),lR=(.22,-.80,.62),sp=(-.05,1,.30),hd=(.12,1,.00),ct=.8),
+ 'pocket':dict(uL=(.36,-1,-.20),lL=(-.20,-1,.30),uR=(-.36,-1,-.20),lR=(.20,-1,.30),sp=(.04,1,-.03),hd=(-.05,1,.04),ct=1),
+ 'pocket2':dict(uL=(.40,-1,-.16),lL=(-.22,-1,.32),uR=(-.34,-1,-.22),lR=(.20,-1,.30),sp=(-.03,1,-.01),hd=(.09,1,.05),ct=1),
+ 'talk':dict(uL=(.26,-1,.16),lL=(-.18,.18,1),uR=(-.20,-1,.02),lR=(-.06,-1,.26),sp=(.03,1,.02),hd=(.08,1,.06),ct=-.9),
+ 'talk2':dict(uL=(.34,-1,.30),lL=(.42,.22,.9),uR=(-.24,-1,.08),lR=(-.02,-1,.42),sp=(-.02,1,.05),hd=(-.06,1,.10),ct=-.9),
+ 'drink':dict(uL=(.20,-1,-.04),lL=(.04,-1,.26),uR=(-.22,-1,.14),lR=(.24,.30,.95),sp=(-.03,1,0),hd=(.06,1,.02),ct=.9),
+ 'drink2':dict(uL=(.22,-1,.02),lL=(.02,-1,.32),uR=(-.26,-.92,.34),lR=(.36,.80,.55),sp=(-.01,1,-.02),hd=(-.05,1,-.05),ct=.9),
+ 'flag':dict(uL=(.30,-1,.05),lL=(-.10,-.8,.5),uR=(-.40,.74,.34),lR=(-.26,1,.20),sp=(.05,1,.02),hd=(-.06,1,-.02),ct=.7),
+ 'flag2':dict(uL=(.34,-1,.02),lL=(-.10,-.7,.6),uR=(-.40,.74,.34),lR=(.42,.92,.20),sp=(-.05,1,.02),hd=(.06,1,-.02),ct=.7),
+ 'fist':dict(uL=(.34,-.85,.30),lL=(-.18,.80,.50),uR=(-.44,.78,.22),lR=(.10,1,.12),sp=(.04,1,.04),hd=(0,1,-.06),ct=-.6),
+ 'fist2':dict(uL=(.40,-.90,.12),lL=(-.18,.55,.75),uR=(-.62,.40,.36),lR=(.20,1,.25),sp=(-.03,1,.08),hd=(0,1,0),ct=-.6),
 }
+# nobody stands to attention: weight on one leg, the other knee loose, shoulders tipped the other way
+for k_,c_ in dict(stand=.9,phone=-.7,hips=1.,cross=-.9,clap=.5,point=.8,wave=-.8,cheer=.35).items():
+    for q_ in(k_,k_+'2'):P[q_].setdefault('ct',c_);P[q_].setdefault('sp',(-.03*np.sign(c_),1,.0))
 def pose(X,name,st):
     J={k:X[v].mean(0) for k,v in SK['joints'].items()};p=P[name];R={};T={};h=lambda b:J[SK['bones'][b]['head']];tdir=lambda b,c:h(c)-h(b)
     spec={}
     for s_ in 'LR':
         sg=1 if s_=='L' else -1;spec['upperarm01.'+s_]=arc(tdir('upperarm01.'+s_,'lowerarm01.'+s_),p['u'+s_]);spec['lowerarm01.'+s_]=arc(tdir('lowerarm01.'+s_,'wrist.'+s_),p['l'+s_])
-        spec['upperleg01.'+s_]=arc(tdir('upperleg01.'+s_,'lowerleg01.'+s_),(sg*(.02+.05*st),-1,.05*sg*st));spec['lowerleg01.'+s_]=arc(tdir('lowerleg01.'+s_,'foot.'+s_),(sg*(.0+.03*st),-1,-.03));spec['foot.'+s_]=arc(np.array([0,0,1.]),(sg*.28,0,1))
+        ct=p.get('ct',0);loose=ct*sg>0;am=abs(ct);out=sg*(.02+.05*st)
+        ul=(out+sg*.07*am,-1,.24*am+.05*sg*st) if loose else (out-sg*.055*am,-1,.03*sg*st);ll=(sg*.05*am+sg*.03*st,-1,-.26*am-.03) if loose else (sg*.03*st-sg*.045*am,-1,-.03)
+        spec['upperleg01.'+s_]=arc(tdir('upperleg01.'+s_,'lowerleg01.'+s_),ul);spec['lowerleg01.'+s_]=arc(tdir('lowerleg01.'+s_,'foot.'+s_),ll);spec['foot.'+s_]=arc(np.array([0,0,1.]),(sg*(.28+(.35*am if loose else 0)),0,1))
+    if 'sp' in p:
+        for b_ in('spine05','spine03'):spec[b_]=arc(np.array([0,1.,0]),tuple(np.array(p['sp'])*([.55,1,.55] if b_=='spine05' else [1,1,1])))
+        spec['neck01']=arc(np.array([0,1.,0]),(p['sp'][0]*.4,1,p['sp'][2]*.5))
+        if 'hd' not in p:spec['head']=np.eye(3)
     if 'hd' in p:spec['head']=arc(np.array([0,1.,0]),p['hd'])
     Y=np.zeros_like(X)
     for i,b in enumerate(order):
@@ -155,10 +176,31 @@ def make(name,sex,age,wt,pz,sleeve,leg,hair,st):
     if A.startswith('phone'):
         for arr in(a,b):pass
         hv=wv[:,[i for i,q in enumerate(order) if q.startswith('finger') or q.startswith('metac')]].sum(1)>.6;ca,cb=a[hv].mean(0),b[hv].mean(0);bx=np.array([[x,y,z] for x in(-.72,.72) for y in(-.35,.35) for z in(-.04,.04)]);bt=np.array([[0,1,3],[0,3,2],[4,6,7],[4,7,5],[0,4,5],[0,5,1],[2,3,7],[2,7,6],[0,2,6],[0,6,4],[1,5,7],[1,7,3]]);o=len(a);a=np.vstack([a,bx+ca+[0,.25,.2]]);b=np.vstack([b,bx+cb+[0,.25,.2]]);tris=np.vstack([tris,bt+o]);mts=np.r_[mts,np.full(8,5)];hv_=np.vstack([hv_,np.zeros((8,4))])
+    if A in('drink','flag'):
+        ri=[i for i,q in enumerate(order) if (q.startswith('finger') or q.startswith('metac')) and q.endswith('.R')];hv=wv[:,ri].sum(1)>.6
+        def tube(p0,p1,r0,r1,m=7):
+            p0,p1=np.array(p0,float),np.array(p1,float);d_=(p1-p0)/np.linalg.norm(p1-p0);u=np.cross(d_,[.3,.1,1.]);u/=np.linalg.norm(u);v_=np.cross(d_,u);R_=[u*np.cos(q)+v_*np.sin(q) for q in np.arange(m)/m*2*np.pi];return np.vstack([p0+np.array(R_)*r0,p1+np.array(R_)*r1,[p1]]),np.array([[i,(i+1)%m,m+i] for i in range(m)]+[[(i+1)%m,m+(i+1)%m,m+i] for i in range(m)]+[[m+i,m+(i+1)%m,2*m] for i in range(m)])
+        got=[]
+        for arr,fl in((a,0),(b,1)):
+            c_=arr[hv].mean(0)
+            if A=='drink':P1,t1=tube(c_+[.0,-.45,.12],c_+[.0,.62,.12],.27,.36);got.append((P1,t1,np.full(len(P1),6)))
+            else:
+                lean=-.45 if not fl else .55;d_=np.array([lean,1,.1]);d_/=np.linalg.norm(d_);P1,t1=tube(c_-d_*.6,c_+d_*8.2,.07,.05,5);w_=np.array([-d_[1],d_[0],0])*(1 if not fl else 1);G_=[];n_=7
+                for i in range(n_):
+                    for j_ in range(4):x_=i/(n_-1)*5.4;G_.append(c_+d_*(8.0-j_*1.15)+np.array([-1 if not fl else -1,0,0])*x_+np.array([0,-.10*x_*x_*.3,.0])+np.array([0,0,1])*np.sin(x_*1.5+fl*2+j_*.3)*.42*min(1,x_))
+                tq=[]
+                for i in range(n_-1):
+                    for j_ in range(3):q0=i*4+j_;tq+=[[q0,q0+1,q0+4],[q0+1,q0+5,q0+4]]
+                got.append((np.vstack([P1,G_]),np.vstack([t1,np.array(tq)+len(P1)]),np.r_[np.full(len(P1),6),np.full(len(G_),8)]))
+        o=len(a);a=np.vstack([a,got[0][0]]);b=np.vstack([b,got[1][0]]);tris=np.vstack([tris,got[0][1]+o]);mts=np.r_[mts,got[0][2]];hv_=np.vstack([hv_,np.zeros((len(got[0][0]),4))])
+        if A=='flag':hh_=np.zeros((28,4));hh_[:,0]=np.repeat(np.arange(7)/6,4);hh_[:,1]=np.tile(np.arange(4)/3,7);hv_[-28:]=hh_
     WM=W0;gy=a[:,1].min();a[:,1]-=gy;b[:,1]-=b[:,1].min();n=normals(a,tris)
     return name,a/10,b/10,n,mts,tris,hv_
 S=[('m1','male','young','average',('stand','stand2'),0,'long','short',.6),('m2','male','young','average',('phone','phone2'),1,'long','cap',.4),('m3','male','old','max',('cross','cross2'),0,'short','bald',.8),('m4','male','young','min',('cheer','cheer2'),0,'long','short',.9),('m5','male','old','average',('hips','hips2'),1,'long','short',.8),('m6','male','young','average',('point','point2'),1,'short','cap',.5),
- ('f1','female','young','average',('stand','stand2'),0,'skirt','long',.2),('f2','female','young','min',('phone','phone2'),0,'long','long',.3),('f3','female','young','average',('cheer','cheer2'),0,'short','long',.6),('f4','female','old','average',('clap','clap2'),1,'long','short',.4),('f5','female','young','average',('wave','wave2'),1,'skirt','long',.4),('f6','female','young','min',('hips','hips2'),1,'long','long',.6)]
+ ('f1','female','young','average',('stand','stand2'),0,'skirt','long',.2),('f2','female','young','min',('phone','phone2'),0,'long','long',.3),('f3','female','young','average',('cheer','cheer2'),0,'short','long',.6),('f4','female','old','average',('clap','clap2'),1,'long','short',.4),('f5','female','young','average',('wave','wave2'),1,'skirt','long',.4),('f6','female','young','min',('hips','hips2'),1,'long','long',.6),
+ ('m7','male','young','average',('lean','lean2'),1,'long','short',.5),('f7','female','young','average',('lean','lean2'),0,'long','long',.4),('m8','male','old','average',('pocket','pocket2'),1,'long','cap',.5),('f8','female','young','average',('cross','cross2'),1,'long','long',.3),
+ ('m9','male','young','average',('talk','talk2'),1,'long','short',.5),('f9','female','old','average',('talk','talk2'),0,'skirt','short',.3),('m10','male','young','average',('flag','flag2'),0,'short','cap',.7),('f10','female','young','average',('drink','drink2'),0,'short','long',.4),
+ ('m11','male','young','max',('drink','drink2'),0,'long','short',.6),('m12','male','young','average',('fist','fist2'),0,'short','short',.8),('c1','male','child','average',('cheer','cheer2'),0,'short','short',.5),('c2','female','child','average',('wave','wave2'),0,'skirt','long',.4)]
 hd=[];buf=b''
 for s_ in S:
     nm,a,b,n,m,t,hc=make(*s_);print(nm,'h',round(a[:,1].max(),2),'verts',len(a),'tris',len(t))

@@ -339,6 +339,135 @@ if k!='tyo':
                         p_=[A2[m] for m in tr3]
                         for yy_,up__ in((y_-.22,-1),(y_-.02,1)):V.append(((p_[0][0],yy_,p_[0][1],0,0),(p_[1][0],yy_,p_[1][1],1,0),(p_[2][0],yy_,p_[2][1],1,.1),(p_[0][0],yy_,p_[0][1],0,0),(p_[2][0],yy_,p_[2][1],1,.1),(p_[2][0],yy_,p_[2][1],0,.1),(0,up__,0),20,seed))
                 BHN=globals().get('BHN',0)+1
+        # the beach towers: real balconies, frames, setbacks and rooftops hung on the walls, one design each
+        twr=-1;MAIN=None
+        if k=='tlv' and h>=27 and d<130 and fam>=3 and '_base' not in t:
+            if '_BT' not in globals():
+                from shapely.strtree import STRtree as _S2
+                _BT=_S2([b_[0] for b_ in B]);_BP=[b_[0] for b_ in B]
+            TWN=globals().get('TWN',-1)+1
+            twr={'Opera Tower':4,'Sheraton Tel Aviv':2,'David Kempinski Hotel Tel Aviv':0,'Dan Tel Aviv Hotel':2,'Sea Pearl Tower':1}.get(nm,[0,1,3,2,1,0,3][TWN%7]);seed=(seed//5)*5 or 5
+            if twr==2:seed+=1+TWN%3
+            tk={0:17,1:17,2:16,3:15,4:16}[twr];FH=3.2;nfl=int((h-4-.6)//FH);near_=[_BP[z_].buffer(.35) for z_ in _BT.query(pg.buffer(4)) if _BP[z_].centroid.distance(c)>.8 and _BP[z_].intersection(pg).area<.3*pg.area]
+            np_=q[int(T.query([c.x,c.y])[1])];sea_=np.array([np_[0]-c.x,np_[1]-c.y]);sea_/=np.linalg.norm(sea_)
+            def big_(g):
+                g=g.buffer(0);return g if g.geom_type=='Polygon' else max(g.geoms,key=lambda v_:v_.area) if not g.is_empty else None
+            def free_(g):
+                for n_ in near_:g=g.difference(n_)
+                if line.distance(g)<HW+2.6:g=g.difference(line.buffer(HW+2.6))
+                return big_(g)
+            def side(poly,y0_,y1_,lay_,off_=0.,skip=None,uv=False):
+                if poly is None or poly.is_empty:return
+                if poly.geom_type!='Polygon':
+                    for g_ in getattr(poly,'geoms',[]):
+                        if g_.geom_type=='Polygon':side(g_,y0_,y1_,lay_,off_,skip,uv)
+                    return
+                E_=np.array(poly.exterior.coords)
+                if Polygon(E_).exterior.is_ccw:E_=E_[::-1]
+                for a,b in zip(E_[:-1],E_[1:]):
+                    L=math.dist(a,b)
+                    if L<.03:continue
+                    n2=((b[1]-a[1])/L,0,-(b[0]-a[0])/L)
+                    if poly.contains(Point((a[0]+b[0])/2+n2[0]*.02,(a[1]+b[1])/2+n2[2]*.02)):n2=(-n2[0],0,-n2[2])
+                    if skip is not None and skip.distance(Point((a[0]+b[0])/2,(a[1]+b[1])/2))<.06:continue
+                    for sg_ in((1,-1) if off_ else (1,)):
+                        a2=(a[0],a[1]) if sg_>0 else (a[0]-n2[0]*off_,a[1]-n2[2]*off_);b2=(b[0],b[1]) if sg_>0 else (b[0]-n2[0]*off_,b[1]-n2[2]*off_);m2=(n2[0]*sg_,0,n2[2]*sg_)
+                        if uv:quad(a2,b2,y0_,y0_,y1_,y1_,0,max(1,round(L/3.5))/4,(y0_-base)/14,(y1_-base)/14,lay_,seed,m2)
+                        else:quad(a2,b2,y0_,y0_,y1_,y1_,0,.02,.4,.4+(y1_-y0_)/3.3,lay_,seed,m2)
+                    if off_:
+                        a2=(a[0]-n2[0]*off_,a[1]-n2[2]*off_);b2=(b[0]-n2[0]*off_,b[1]-n2[2]*off_);V.append(((a[0],y1_,a[1],0,0),(b[0],y1_,b[1],1,0),(b2[0],y1_,b2[1],1,.1),(a[0],y1_,a[1],0,0),(b2[0],y1_,b2[1],1,.1),(a2[0],y1_,a2[1],0,.1),(0,1,0),20,seed))
+            def flat(poly,ys,lay_=20):
+                P_=[np.array(poly.exterior.coords)[:-1]]+[np.array(i__.coords)[:-1] for i__ in poly.interiors];A2=np.concatenate(P_).astype(float);T_=earcut.triangulate_float64(A2,np.cumsum([len(q_) for q_ in P_]).astype(np.uint32)).reshape(-1,3)
+                for tr3 in T_:
+                    p_=[A2[m] for m in tr3]
+                    for yy_,up__ in ys:
+                        if lay_==21:V.append(tuple((p_[j][0],yy_,p_[j][1],(p_[j][0]-c.x)/4,(p_[j][1]-c.y)/4) for j in range(3))+((0,1,0),21,seed))
+                        else:V.append(((p_[0][0],yy_,p_[0][1],0,0),(p_[1][0],yy_,p_[1][1],1,0),(p_[2][0],yy_,p_[2][1],1,.1),(p_[0][0],yy_,p_[0][1],0,0),(p_[2][0],yy_,p_[2][1],1,.1),(p_[2][0],yy_,p_[2][1],0,.1),(0,up__,0),20,seed))
+            def box_(cx_,cy_,ax_,hu,hv,y0_,y1_,lay_=20):
+                ay_=np.array([-ax_[1],ax_[0]]);o_=np.array([cx_,cy_]);pp_=Polygon([o_-ax_*hu-ay_*hv,o_+ax_*hu-ay_*hv,o_+ax_*hu+ay_*hv,o_-ax_*hu+ay_*hv]);side(pp_,y0_,y1_,lay_);flat(pp_,((y1_,1),))
+            def outline(poly,fn,step=1.3):
+                R_=poly.exterior;m_=max(12,int(R_.length/step));P_=[]
+                for j in range(m_):
+                    s_=j/m_*R_.length;p0=R_.interpolate(s_);p1=R_.interpolate((s_+.25)%R_.length);tt=np.array([p1.x-p0.x,p1.y-p0.y]);tt/=np.linalg.norm(tt)+1e-9;nn=np.array([tt[1],-tt[0]])
+                    if poly.contains(Point(p0.x+nn[0]*.05,p0.y+nn[1]*.05)):nn=-nn
+                    e_=fn(j/m_);P_.append((p0.x+nn[0]*e_,p0.y+nn[1]*e_))
+                return big_(Polygon(P_))
+            def level(bz,y_,glass,wall_):
+                # one storey of balcony: slab edge, floor, soffit, balustrade and handrail
+                if bz is None:return
+                side(bz,y_-.26,y_+.06,20,0.,wall_);dk=bz.difference(wall_)
+                for g_ in(dk.geoms if hasattr(dk,'geoms') else [dk]):
+                    if g_.geom_type=='Polygon' and g_.area>.6:flat(g_,((y_+.04,1),(y_-.26,-1)))
+                if glass==1:side(bz.buffer(-.07),y_+.06,y_+1.02,19,.05,wall_.buffer(.1));side(bz.buffer(-.05),y_+1.02,y_+1.08,20,.07,wall_.buffer(.1))
+                elif glass==0:side(bz.buffer(-.0),y_+.06,y_+.98,20,.14,wall_.buffer(.05))
+                else:side(bz,y_+.06,y_+.42,20,.14,wall_.buffer(.05));side(bz.buffer(-.04),y_+.42,y_+1.04,19,.05,wall_.buffer(.1))
+            VOL=[(pg,base,top)];MAIN=top
+            if twr==4: # Opera Tower: a wide block that climbs in steps
+                MAIN=base+4+FH*6;VOL=[(pg,base,MAIN)];ax4=np.array([-sea_[1],sea_[0]]);y0_=MAIN;cur_=big_(pg.buffer(-3.2,join_style=2))
+                for st_ in (5,5,4,3):
+                    if cur_ is None or cur_.area<220 or y0_>=top-2:break
+                    y1_=min(top,y0_+st_*FH);VOL.append((cur_,y0_,y1_));y0_=y1_;ez=np.array(cur_.exterior.coords)@ax4;mid=(ez.max()+ez.min())/2;hw4=(ez.max()-ez.min())*.5*.74;o4=ax4*mid
+                    # keep the middle, so both shoulders step down
+                    o4=o4+sea_*float(np.array([c.x,c.y])@sea_);cur_=big_(cur_.intersection(Polygon([o4-ax4*hw4-sea_*200,o4+ax4*hw4-sea_*200,o4+ax4*hw4+sea_*200,o4-ax4*hw4+sea_*200])).buffer(-.6,join_style=2))
+                top=y0_
+            elif nfl>=11 and twr in(0,3) and area>300:
+                cut_=base+4+FH*(nfl-2-TWN%2);inn=big_(pg.buffer(-2.6,join_style=2))
+                if inn is not None and inn.area>120:VOL=[(pg,base,cut_),(inn,cut_,top)];MAIN=cut_
+            for vi,(vp,v0,v1) in enumerate(VOL):
+                if vi:side(vp,v0,v1,tk,0.,None,True)
+                nf0=int(round((v0-base-4)/FH)) if vi else 0;nf1=int(round((v1-base-4)/FH-.2));f0=0 if vi==0 else nf0+1
+                if vi==0:cn=big_(vp.buffer(1.5,quad_segs=3));cn=free_(cn) if cn is not None else None;(side(cn,base+3.62,base+4.0,20),flat(cn,((base+4.0,1),(base+3.62,-1)))) if cn is not None else None
+                BC={}
+                for f_ in range(f0,nf1):
+                    y_=base+4+f_*FH
+                    if twr==0:
+                        ph_=(f_*(.10 if TWN%2 else .5));key=round(ph_,3)%1 if TWN%2==0 else f_;am=.62
+                        if key not in BC:BC[key]=free_(outline(vp,lambda u_:1.25+am*math.sin(6.2832*(max(3,round(vp.length/17))*u_+ph_))))
+                        level(BC[key],y_,1,vp)
+                    elif twr==1:
+                        # balconies toward the sea and the street, broken by fins
+                        if 0 not in BC:
+                            e_=np.array(vp.exterior.coords)@sea_;o2=sea_*(e_.max()-(e_.max()-e_.min())*.62);w2=np.array([-sea_[1],sea_[0]]);BC[0]=free_(vp.buffer(1.55,join_style=2).intersection(Polygon([o2-w2*200,o2+w2*200,o2+w2*200+sea_*90,o2-w2*200+sea_*90])))
+                        level(BC[0],y_,2 if TWN%2 else 0,vp)
+                    elif twr==2:
+                        if 0 not in BC:BC[0]=free_(vp.buffer(.95,join_style=2))
+                        bz=BC[0]
+                        if bz is not None:
+                            side(bz,y_-.34,y_+.10,20,0.,vp);dk=bz.difference(vp)
+                            for g_ in(dk.geoms if hasattr(dk,'geoms') else [dk]):
+                                if g_.geom_type=='Polygon' and g_.area>.6:flat(g_,((y_+.10,1),(y_-.34,-1)))
+                    elif twr==3:
+                        key=(f_//2)%2
+                        if key not in BC:
+                            z3=vp.buffer(1.5,quad_segs=4);mr3=np.array(vp.minimum_rotated_rectangle.exterior.coords)[:4];rs=(math.dist(mr3[0],mr3[1])+math.dist(mr3[1],mr3[2]))*.5*.42
+                            from shapely.ops import unary_union as _uu
+                            BC[key]=[free_(z3.intersection(Point(mr3[j]).buffer(rs)).union(vp.buffer(.02))) for j in ((0,2) if key else (1,3))]
+                        for bz in BC[key]:level(bz,y_,1,vp)
+                    elif twr==4:
+                        if vi not in BC:BC[vi]=free_(vp.buffer(1.1,join_style=2))
+                        level(BC[vi],y_,2 if f_%6==5 else 0,vp)
+                # fins between the bays
+                if twr in(1,2):
+                    E_=np.array(vp.exterior.coords);ff=1.75 if twr==1 else 1.05
+                    for a,b in zip(E_[:-1],E_[1:]):
+                        L=math.dist(a,b)
+                        if L<3:continue
+                        ux__=np.array([b[0]-a[0],b[1]-a[1]])/L;n2=np.array([ux__[1],-ux__[0]])
+                        if vp.contains(Point(*(np.array(a)+ux__*L*.5+n2*.05))):n2=-n2
+                        bays=max(1,round(L/3.5));st_=2 if twr==1 else 1
+                        for j in range(0,bays+1,st_):
+                            p_=np.array(a)+ux__*min(L-.14,max(.14,L*j/bays))+n2*ff*.5
+                            if twr==1 and (BC.get(0) is None or not BC[0].buffer(.1).contains(Point(*p_))):continue
+                            if line.distance(Point(*p_))<HW+2.9 or any(n_.contains(Point(*p_)) for n_ in near_):continue
+                            box_(p_[0],p_[1],n2,ff*.5,.13 if twr==1 else .16,base+(4 if twr==1 else 0),v1+(.9 if twr==1 else .3))
+                # coping, terrace balustrade and roof of this volume
+                cp=big_(vp.buffer(.28,join_style=2));side(cp,v1-.12,v1+(1.0 if vi==len(VOL)-1 else .5),20,.3)
+                if vi:flat(vp,((v1-.02,1),),21)
+            TOPV=VOL[-1][0];ph2=big_(TOPV.buffer(-min(4.2,math.sqrt(TOPV.area)*.2),join_style=2))
+            if ph2 is not None and ph2.area>30:
+                side(ph2,top-.1,top+3.3,17,0.,None,True);ov=big_(ph2.buffer(.9,join_style=2));side(ov,top+3.3,top+3.62,20);flat(ov,((top+3.62,1),(top+3.3,-1)));p_=ph2.representative_point()
+                box_(p_.x,p_.y,sea_,min(4,math.sqrt(ph2.area)*.24),min(3,math.sqrt(ph2.area)*.17),top+3.6,top+6.4);box_(p_.x+1,p_.y,sea_,.09,.09,top+6.4,top+13+TWN%4)
+                for j in range(5):MOD.append((p_.x+rng.uniform(-3,3),top+3.62,p_.y+rng.uniform(-3,3),2.9,(8,5,9)[j%3],seed)) if ph2.buffer(-3).area>60 else None
         EDG=[]
         for a,b in zip(ex,np.roll(ex,-1,0)):
             L=math.dist(a,b)
@@ -422,12 +551,16 @@ if k!='tyo':
                                     oo=rng.uniform(-.85,.85) if ty in(1,17) else rng.uniform(-1.35,1.35);nn_=.62 if ty==1 else .5 if ty==17 else 1.0
                                     GREEN.append([round(float(mx+(b[0]-a[0])/L*oo+nr_[0]*nn_),2),round(float(y_+(.12 if ty in(1,17) else .28)),2),round(float(my+(b[1]-a[1])/L*oo+nr_[2]*nn_),2),12 if k=='ama' and rng.random()<.45 else 11])
                 continue
+            if twr>=0:
+                if L>1.6:quad(a,b,lo,lo,MAIN,MAIN,0,max(1,round(L/3.5))/4,(lo-base)/14,(MAIN-base)/14,tk,seed,nr_)
+                else:quad(a,b,lo,lo,MAIN,MAIN,0,.02,0,.2,20,seed,nr_)
+                continue
             w=WD[fam] if fam<7 else 10;hh=TH_[fam] if fam<7 else 10;reps=max(.25,round(L/w*4)/4) if L<w*2.2 else round(L/w);uo=rng.randrange(4)/4 if reps<1 else 0
             if k=='ama':quad(a,b,lo,lo,top,top,0,max(1,round(L/3.4)) if L>2.3 else .02,(lo-base)/3.6,(top-base)/3.6,25,seed,nr_);continue
             quad(a,b,lo,lo,top,top,uo,uo+reps,(lo-base)/hh,(top-base)/hh,layer if L>1.6 else 20,seed,nr_)
         seed=seed0
         # rooftop water tanks and solar panels
-        if kk=='tlv' and d<150 and h<46 and area>70 and not skirt:
+        if kk=='tlv' and d<150 and h<46 and area>70 and not skirt and twr<0:
             pi_=pg.buffer(-2)
             if not pi_.is_empty:
                 bx0,by0,bx1,by1=pi_.bounds
@@ -508,7 +641,7 @@ if k!='tyo':
                     for (u0,v0),(u1,v1),nn_ in(((-hl,-hw_),(hl,-hw_),(0,-1)),((hl,-hw_),(hl,hw_),(1,0)),((hl,hw_),(-hl,hw_),(0,1)),((-hl,hw_),(-hl,-hw_),(-1,0))):
                         quad(W_(u0,v0),W_(u1,v1),ey-.22,ey-.22,ey+.02,ey+.02,0,1,0,.1,20,seed,(float(x_[0]*nn_[0]+y__[0]*nn_[1]),0,float(x_[1]*nn_[0]+y__[1]*nn_[1])))
         # parapet + roof
-        ri=np.array(pg.exterior.coords)[:-1].astype(float);vv=ri;ix=earcut.triangulate_float64(vv,np.array([len(vv)],np.uint32)).reshape(-1,3);rt=top-.7 if h>6 else top
+        ri=np.array(pg.exterior.coords)[:-1].astype(float);vv=ri;ix=earcut.triangulate_float64(vv,np.array([len(vv)],np.uint32)).reshape(-1,3);rt=(MAIN-.02 if twr>=0 else top-.7) if h>6 else top
         for f in ix:
             A_,B_,C_=vv[f[0]],vv[f[1]],vv[f[2]];V.append(((A_[0],rt,A_[1],(A_[0]-ox_)/4,(A_[1]-oz_)/4),(B_[0],rt,B_[1],(B_[0]-ox_)/4,(B_[1]-oz_)/4),(C_[0],rt,C_[1],(C_[0]-ox_)/4,(C_[1]-oz_)/4),(0,1,0),21,seed))
     np.array([(x,y,z,a_) for x,y,z,a_,_,_ in MOD],'f4').tofile(f'{k}_mod_f.bin');np.array([(t_,sd) for *_,t_,sd in MOD],'u1').tofile(f'{k}_mod_b.bin');print('modules',len(MOD),'green',len(GREEN));out['green']=GREEN
@@ -662,4 +795,4 @@ if k=='tlv':
             if any((x-a_)**2+(y-b_)**2<12 for a_,b_,_ in um[-60:]):continue
             um.append((round(float(x)+r7.uniform(-.2,.2),1),round(float(y)+r7.uniform(-.2,.2),1),(s_//148)%4))
     out['umb']=um;print('umbrellas',len(um))
-print('bauhaus',globals().get('BHN'));json.dump(out,open(f'{k}_city.json','w'));print('ok')
+print('towers',globals().get('TWN',-1)+1);print('bauhaus',globals().get('BHN'));json.dump(out,open(f'{k}_city.json','w'));print('ok')
