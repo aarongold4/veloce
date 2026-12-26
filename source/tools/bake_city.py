@@ -263,7 +263,7 @@ if k!='tyo':
             pc=Point((a[0]+b[0])/2+nr_[0]*.3,(a[1]+b[1])/2+nr_[2]*.3)
             if pg.contains(pc):nr_=(-nr_[0],0,-nr_[2])
             if stucco and L>1.6:
-                nb=max(1,int(round(L/(3.1 if k=='ama' else 3.7))));lay=22 if k=='ama' else (23 if shop else 24)
+                nb=max(1,int(round(L/(3.1 if k=='ama' else 3.7))));lay=(22 if d<95 else 25) if k=='ama' else ((23 if shop else 24) if d<70 else (26 if shop else 27))
                 if L<2.3:nb=0
                 quad(a,b,lo,lo,top+up_,top+up_,0,nb if nb else .02,(lo-base)/3.3,(top-base+min(up_,.45))/3.3,lay,seed,nr_)
                 if d<190 and L>1.2 and top-lo>4:
@@ -314,6 +314,7 @@ if k!='tyo':
                                     GREEN.append([round(float(mx+(b[0]-a[0])/L*oo+nr_[0]*nn_),2),round(float(y_+(.12 if ty in(1,17) else .28)),2),round(float(my+(b[1]-a[1])/L*oo+nr_[2]*nn_),2),12 if k=='ama' and rng.random()<.45 else 11])
                 continue
             w=WD[fam] if fam<7 else 10;hh=TH_[fam] if fam<7 else 10;reps=max(.25,round(L/w*4)/4) if L<w*2.2 else round(L/w);uo=rng.randrange(4)/4 if reps<1 else 0
+            if k=='ama':quad(a,b,lo,lo,top,top,0,max(1,round(L/3.4)) if L>2.3 else .02,(lo-base)/3.6,(top-base)/3.6,25,seed,nr_);continue
             quad(a,b,lo,lo,top,top,uo,uo+reps,(lo-base)/hh,(top-base)/hh,layer if L>1.6 else 20,seed,nr_)
         seed=seed0
         # rooftop water tanks and solar panels
@@ -327,17 +328,56 @@ if k!='tyo':
                 if area>110:
                     q_=pi_.representative_point();MOD.append((q_.x,top-.7,q_.y,2.9,19,seed))
                     if rng.random()<.4 and pi_.contains(Point(q_.x+4,q_.y)):MOD.append((q_.x+4,top-.7,q_.y,2.9,20,seed))
-        # sloping tiled eaves round larger houses
+        # a real closed tiled roof on larger and irregular houses: rings stepping up and in, so there is no open back to look into
+        capped=False
+        ox_,oz_=float(c.x),float(c.y)
+        def tile3(A_,B_,C_):
+            n_=np.cross(np.subtract(B_,A_),np.subtract(C_,A_)).astype(float);l_=np.linalg.norm(n_)
+            if l_<1e-4:return
+            n_/=l_;n_=n_ if n_[1]>0 else -n_;hz=np.array([-n_[2],0,n_[0]]);hl_=np.linalg.norm(hz);hz=hz/hl_ if hl_>.05 else np.array([1.,0,0]);dn=np.cross(n_,hz)
+            V.append(tuple((float(p[0]),float(p[1]),float(p[2]),float(np.dot(np.subtract(p,(ox_,top,oz_)),hz)/4),float(np.dot(np.subtract(p,(ox_,top,oz_)),dn)/4)) for p in(A_,B_,C_))+(tuple(float(v) for v in n_),21,seed))
+        def ring(outer,yo,inner,yi):
+            P_=[np.array(outer.exterior.coords)[:-1]]+([np.array(inner.exterior.coords)[:-1]] if inner is not None else []);A2=np.concatenate(P_);Y=np.concatenate([[yo]*len(P_[0])]+([[yi]*len(P_[1])] if len(P_)>1 else []));T_=earcut.triangulate_float64(A2.astype(float),np.cumsum([len(q) for q in P_]).astype(np.uint32)).reshape(-1,3)
+            for f in T_:tile3(*[(A2[m][0],Y[m],A2[m][1]) for m in f])
         if skirt and not hip:
-            for a,b in zip(ex,np.roll(ex,-1,0)):
+            big=lambda g:None if g.is_empty else (g if g.geom_type=='Polygon' else max(g.geoms,key=lambda q:q.area))
+            rcur_=big(pg.buffer(.42,join_style=2,mitre_limit=2.));y_=top+.05
+            for a,b in zip(np.array(rcur_.exterior.coords)[:-1],np.array(rcur_.exterior.coords)[1:]):
                 L=math.dist(a,b)
-                if L<1.5:continue
-                nx_,ny_=(b[1]-a[1])/L,-(b[0]-a[0])/L
-                if pg.contains(Point((a[0]+b[0])/2+nx_*.3,(a[1]+b[1])/2+ny_*.3)):nx_,ny_=-nx_,-ny_
-                tx_,ty_=(b[0]-a[0])/L,(b[1]-a[1])/L;o_=.42;i__=min(1.9,L*.3)
-                p0=(a[0]+nx_*o_-tx_*o_,top+.03,a[1]+ny_*o_-ty_*o_,-o_/4,0);p1=(b[0]+nx_*o_+tx_*o_,top+.03,b[1]+ny_*o_+ty_*o_,(L+o_)/4,0);p2=(b[0]-nx_*i__-tx_*i__,top+.95,b[1]-ny_*i__-ty_*i__,(L-i__)/4,.62);p3=(a[0]-nx_*i__+tx_*i__,top+.95,a[1]-ny_*i__+ty_*i__,i__/4,.62)
-                nv=np.array([nx_*.4,1,ny_*.4]);nv/=np.linalg.norm(nv);nv=tuple(float(v) for v in nv);V.append((p0,p1,p2,p0,p2,p3,nv,21,seed))
-                quad((p0[0],p0[2]),(p1[0],p1[2]),top-.17,top-.17,top+.05,top+.05,0,1,0,.1,20,seed,(nx_,0,ny_));V.append(((a[0],top-.17,a[1],0,0),(b[0],top-.17,b[1],1,0),(p1[0],top-.17,p1[2],1,.1),(a[0],top-.17,a[1],0,0),(p1[0],top-.17,p1[2],1,.1),(p0[0],top-.17,p0[2],0,.1),(0,-1,0),20,seed))
+                if L<.05:continue
+                nn=((b[1]-a[1])/L,0,-(b[0]-a[0])/L)
+                if rcur_.contains(Point((a[0]+b[0])/2+nn[0]*.05,(a[1]+b[1])/2+nn[2]*.05)):nn=(-nn[0],0,-nn[2])
+                quad(a,b,top-.17,top-.17,y_,y_,0,1,0,.1,20,seed,nn)
+            for st in(1.5,1.5,1.5,1.5):
+                nx=big(rcur_.buffer(-st,join_style=2,mitre_limit=2.))
+                if nx is None or nx.area<3 or not rcur_.contains(nx):break
+                ring(Polygon(rcur_.exterior),y_,Polygon(nx.exterior),y_+st*.40);rcur_=nx;y_+=st*.40
+            ring(Polygon(rcur_.exterior),y_,None,0);capped=True
+        # chimneys, and on flat roofs the stair head and tanks that break up every real skyline
+        def bx(cx_,cz_,w_,d_,y0_,y1_,an,lay_):
+            ca,sa=math.cos(an),math.sin(an);R_=lambda u,v:(cx_+u*ca-v*sa,cz_+u*sa+v*ca);q4=[R_(-w_/2,-d_/2),R_(w_/2,-d_/2),R_(w_/2,d_/2),R_(-w_/2,d_/2)]
+            for a,b in zip(q4,q4[1:]+q4[:1]):
+                L=math.dist(a,b);nn=((b[1]-a[1])/L,0,-(b[0]-a[0])/L);mx_,mz_=(a[0]+b[0])/2-cx_,(a[1]+b[1])/2-cz_
+                if nn[0]*mx_+nn[2]*mz_<0:nn=(-nn[0],0,-nn[2])
+                quad(a,b,y0_,y0_,y1_,y1_,0,.02,.1,.1+(y1_-y0_)/3.3,lay_,seed,nn)
+            V.append(((q4[0][0],y1_,q4[0][1],0,0),(q4[1][0],y1_,q4[1][1],1,0),(q4[2][0],y1_,q4[2][1],1,1),(q4[0][0],y1_,q4[0][1],0,0),(q4[2][0],y1_,q4[2][1],1,1),(q4[3][0],y1_,q4[3][1],0,1),(0,1,0),20,seed))
+        rq=random.Random(own_*17+3);in2=pg.buffer(-1.1)
+        if not in2.is_empty and stucco:
+            in2=in2 if in2.geom_type=='Polygon' else max(in2.geoms,key=lambda g:g.area);mr_=pg.minimum_rotated_rectangle;mc_=np.array(mr_.exterior.coords);an_=math.atan2(mc_[1][1]-mc_[0][1],mc_[1][0]-mc_[0][0]);x0_,z0_,x1_,z1_=in2.bounds
+            def spot(m):
+                for _ in range(12):
+                    u,v=rq.uniform(x0_,x1_),rq.uniform(z0_,z1_)
+                    if in2.contains(Point(u,v).buffer(m)):return u,v
+            if k=='ama':
+                for _ in range(rq.choice([1,1,2])):
+                    s_=spot(.35)
+                    if s_:w_=rq.uniform(.5,.85);h_=rq.uniform(1.5,2.3);bx(s_[0],s_[1],w_,w_*.8,top-.7,top+h_ if (skirt or hip) else top+h_*.6,an_,25);bx(s_[0],s_[1],w_+.18,w_*.8+.18,(top+h_ if (skirt or hip) else top+h_*.6),(top+h_ if (skirt or hip) else top+h_*.6)+.12,an_,20)
+            elif d>=70 and h<46 and area>80:
+                s_=spot(1.6)
+                if s_:bx(s_[0],s_[1],rq.uniform(2.8,4.6),rq.uniform(2.6,3.4),top-.7,top+rq.uniform(1.9,2.7),an_,27)
+                for _ in range(rq.choice([1,2,2,3])):
+                    s_=spot(.6)
+                    if s_:bx(s_[0],s_[1],rq.uniform(.9,1.6),.9,top-.1,top+rq.uniform(.7,1.3),an_,20)
         # tiled hip roof on compact houses
         if hip:
             mr=pg.minimum_rotated_rectangle;mc=np.array(mr.exterior.coords)[:4] if mr.geom_type=='Polygon' else None
@@ -361,7 +401,7 @@ if k!='tyo':
         # parapet + roof
         ri=np.array(pg.exterior.coords)[:-1].astype(float);vv=ri;ix=earcut.triangulate_float64(vv,np.array([len(vv)],np.uint32)).reshape(-1,3);rt=top-.7 if h>6 else top
         for f in ix:
-            A_,B_,C_=vv[f[0]],vv[f[1]],vv[f[2]];V.append(((A_[0],rt,A_[1],A_[0]/4,A_[1]/4),(B_[0],rt,B_[1],B_[0]/4,B_[1]/4),(C_[0],rt,C_[1],C_[0]/4,C_[1]/4),(0,1,0),21,seed))
+            A_,B_,C_=vv[f[0]],vv[f[1]],vv[f[2]];V.append(((A_[0],rt,A_[1],(A_[0]-ox_)/4,(A_[1]-oz_)/4),(B_[0],rt,B_[1],(B_[0]-ox_)/4,(B_[1]-oz_)/4),(C_[0],rt,C_[1],(C_[0]-ox_)/4,(C_[1]-oz_)/4),(0,1,0),21,seed))
     np.array([(x,y,z,a_) for x,y,z,a_,_,_ in MOD],'f4').tofile(f'{k}_mod_f.bin');np.array([(t_,sd) for *_,t_,sd in MOD],'u1').tofile(f'{k}_mod_b.bin');print('modules',len(MOD),'green',len(GREEN));out['green']=GREEN
     print('top storeys',sub_,'dropped',dropped,'polys',len(V));json.dump(lm,open(f'{k}_lm.json','w'))
     PP,NN,UU,LL,SS=[],[],[],[],[]
