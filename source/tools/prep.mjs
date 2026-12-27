@@ -1,6 +1,6 @@
 import {NodeIO} from '@gltf-transform/core';import {ALL_EXTENSIONS} from '@gltf-transform/extensions';
 import {MeshoptDecoder,MeshoptEncoder,MeshoptSimplifier} from 'meshoptimizer';import draco3d from 'draco3dgltf';import fs from 'fs';
-import {cut,rear,wing,yT} from './rear.mjs';import * as T from 'three';import {MeshBVH} from 'three-mesh-bvh';
+import {cut,rear,wing,yT} from './rear.mjs';import * as T from 'three';import {MeshBVH} from 'three-mesh-bvh';import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 await MeshoptEncoder.ready;await MeshoptSimplifier.ready;
 const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.decoder':MeshoptDecoder,'draco3d.decoder':await draco3d.createDecoderModule()});
 export const R={paint:0,paint2:1,carbon:2,gloss:3,trim:4,rubber:5,rim:6,chrome:7,disc:8,caliper:9,glass:10,head:11,tail:12,lens:13,interior:14,housing:15,amber:16,plate:17,glow:18,skip:99};
@@ -81,6 +81,14 @@ function sails(body){const P=[],roles=[];for(const t of body)if(t.role!==10)for(
   const w=(role,k,ox,nx,ny)=>{const A=[s*(p[k].x+ox),p[k].u+.006,p.z],B=[s*(q[k].x+ox),q[k].u+.006,q.z],C=[s*(q[k].x+ox),q[k].d-.03,q.z],D=[s*(p[k].x+ox),p[k].d-.03,p.z];quad(role,(s*nx>0)?[A,B,C,D].reverse():[A,B,C,D],[s*nx,ny,0])};
   w(R.paint,'a',.006,-.96,.28);if(p.z<-.44)w(R.trim,'a',.022,.96,.28)}
  return Object.entries(out).map(([r,v])=>({role:+r,P:new Float32Array(v.P),Q:new Float32Array(v.Q)}))}
+// GT-R: the source car is a bare shell. Give it a floor, bulkheads, seats, dash, console and wheel; the shader trims the back of the panels.
+function saloon(){const out={P:[],Q:[]},emit=(p,n)=>{out.P.push(...p);out.Q.push(...n)};
+ const put=(geo,x,y,z,rx=0,ry=0,rz=0)=>{geo=geo.index?geo.toNonIndexed():geo;geo.applyMatrix4(new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz,'YXZ')),new T.Vector3(1,1,1)));const p=geo.attributes.position,q=geo.attributes.normal;for(let i=0;i<p.count;i++)emit([p.getX(i),p.getY(i),p.getZ(i)],[q.getX(i),q.getY(i),q.getZ(i)])},rb=(w,h,d,r)=>new RoundedBoxGeometry(w,h,d,3,r);
+ for(const s of [-1,1]){const x=s*.37,z=-.30;put(rb(.44,.15,.50,.06),x,.36,z+.05,-.12);put(rb(.40,.56,.12,.055),x,.66,z-.27,-.30);for(const e of [-1,1]){put(rb(.085,.50,.17,.04),x+e*.205,.64,z-.21,-.30,e*-.25);put(rb(.08,.13,.46,.04),x+e*.21,.42,z+.06,-.12)}put(rb(.30,.12,.11,.05),x,.93,z-.375,-.30);put(rb(.24,.14,.09,.042),x,1.0,z-.385,-.22)}
+ put(rb(1.42,.16,.42,.07),0,.80,.70,.10);put(rb(.44,.09,.26,.04),.37,.885,.60,.12);put(rb(.30,.32,.12,.04),0,.66,.52,-.28);put(rb(.22,.20,1.05,.05),0,.42,.02);put(new T.CylinderGeometry(.016,.02,.16,10),0,.58,.18,-.1);put(new T.SphereGeometry(.03,12,8),0,.665,.17);
+ put(new T.TorusGeometry(.172,.017,10,40),.37,.80,.30,.42);for(const a of [0,2.1,-2.1])put(new T.BoxGeometry(.03,.15,.012),.37+Math.sin(a)*.085,.80-Math.cos(a)*.085*Math.cos(.42),.30-Math.cos(a)*.085*Math.sin(.42),.42,0,a);put(new T.CylinderGeometry(.05,.06,.05,18).rotateX(Math.PI/2),.37,.80,.31,.42);
+ put(new T.BoxGeometry(1.40,.03,2.0),0,.215,.0);put(new T.BoxGeometry(1.30,.62,.03),0,.52,-.86);put(new T.BoxGeometry(1.30,.10,.55),0,.80,-1.02);put(new T.BoxGeometry(1.34,.58,.03),0,.50,.96);
+ console.log('saloon',out.P.length/9);return [{role:R.interior,P:new Float32Array(out.P),Q:new Float32Array(out.Q)}]}
 function join(a,b){if(!b)return a;const n=a.pos.length/3,c=(x,y)=>{const r=new x.constructor(x.length+y.length);r.set(x);r.set(y,x.length);return r};return {pos:c(a.pos,b.pos),nor:c(a.nor,b.nor),role:c(a.role,b.role),idx:c(a.idx,b.idx.map(i=>i+n))}}
 function bvhOf(ms){let n=0;for(const m of ms)n+=m.idx.length;const P=new Float32Array(n*3);let o=0;for(const m of ms)for(const i of m.idx){P[o++]=m.pos[i*3];P[o++]=m.pos[i*3+1];P[o++]=m.pos[i*3+2]}const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(P,3));return new MeshBVH(g)}
 const dirs=[...Array(28)].map((_,i)=>{const z=1-(i+.5)/28,a=i*2.39996,r=Math.sqrt(1-z*z);return [r*Math.cos(a),r*Math.sin(a),z]});
@@ -114,7 +122,7 @@ for(const id of want){let tris,cfg,wh;
   const rl=wheels[2];const sel=[];for(const t of W){X(t.P);const a=[],q=[];for(let i=0;i<t.P.length;i+=9){const x=(t.P[i]+t.P[i+3]+t.P[i+6])/3,z=(t.P[i+2]+t.P[i+5]+t.P[i+8])/3;if(x>0&&z<0){for(let j=0;j<9;j++){a.push(t.P[i+j]-[rl.x,rl.y,rl.z][j%3]);q.push(t.Q[i+j])}}}if(a.length)sel.push({role:t.role,P:new Float32Array(a),Q:new Float32Array(q)})}
   fs.writeFileSync(`out/fit_${id}.json`,JSON.stringify({S,cx,gy,mz:midz}));
   if(id==='concept'){console.log('FIT',JSON.stringify({S,cx,gy,mz:midz}));fs.writeFileSync('../veloce/source/src/fit.js',`export const FIT=${JSON.stringify({S,cx,gy,mz:midz})};\n`);}
-  cal=sel.filter(t=>t.role===9);wgeo=sel.filter(t=>t.role!==9);for(const t of body)X(t.P);if(id==='concept')kit=dress(body);if(id==='hyper')kit=sails(body);
+  cal=sel.filter(t=>t.role===9);wgeo=sel.filter(t=>t.role!==9);for(const t of body)X(t.P);if(id==='concept')kit=dress(body);if(id==='hyper')kit=sails(body);if(id==='gtr')kit=saloon();
  }else{wgeo=W;const [offset,radius,fr,rear,front]=wh;/* print */wheels=[[1,-front,fr],[-1,-front,fr],[1,-rear,radius],[-1,-rear,radius]].map(([s,z,r])=>({x:s*offset,y:r,z,r}));cal=wgeo.filter(t=>t.role===9);wgeo=wgeo.filter(t=>t.role!==9)}
 
  if(process.env.LIST){const F=JSON.parse(process.env.LIST);for(const t of body){const n=t.P.length/9,id=new Map(),par=[];const f=a=>{while(par[a]!==a)a=par[a]=par[par[a]];return a};const vid=i=>{const k=Math.round(t.P[i]*4000)+','+Math.round(t.P[i+1]*4000)+','+Math.round(t.P[i+2]*4000);let q=id.get(k);if(q===undefined){q=par.length;par.push(q);id.set(k,q)}return q};const V3=[];for(let i=0;i<n;i++){const a=vid(i*9),b=vid(i*9+3),c=vid(i*9+6);V3.push(a);par[f(a)]=f(b);par[f(b)]=f(c)}const B={};for(let i=0;i<n;i++){const r=f(V3[i]);const b=B[r]??={n:0,b:new T.Box3()};b.n++;for(let j=0;j<9;j+=3)b.b.expandByPoint(v.fromArray(t.P,i*9+j))}for(const b of Object.values(B))if(b.b.max.y>F[0]&&b.b.min.z<F[1]&&b.b.max.z<F[2]&&b.b.min.y>F[3])console.log(t.role,t.mat,(t.node||'').slice(-40),b.n,b.b.min.toArray().map(x=>x.toFixed(2)).join(),b.b.max.toArray().map(x=>x.toFixed(2)).join())}continue}

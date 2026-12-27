@@ -71,5 +71,23 @@ for q in lots:
                 x,y=at(a,b);grass.append([x,gy(x,y)-.03,y])
         for a in np.arange(-L/2+3,L/2-2.5,6.5):
             b=rng.choice([-1,1])*1.25 if ty==1 else (D/2-1.);x,y=at(a,b);f=-m*np.sign(b);seat.append([round(float(x),2),round(gy(x,y)+.03,2),round(float(y),2),round(math.atan2(f[0],f[1]),3)])
-C.update(trees=tr,park=pk,prop=pr,crowd=cr,lots=[[round(float(v),3) for v in q] for q in lots],seat=seat);json.dump(C,open(A,'w'),separators=(',',':'));np.array(grass,'f4').tofile('/home/claude/veloce/a/city/tlv_grass.bin')
+# street furniture on the pavements, facing the road
+kit=[];rad={0:2.6,1:3.0,2:2.9,3:2.7,4:2.1,5:3.4,6:1.5};oc=[(e[0],e[2],1.0) for e in tr if e[3]!=12]+[(e[0],e[2],2.6) for e in pk]+[(e[0],e[2],1.0) for e in pr]+[(e[0],e[2],.7) for e in cr]+[(e[0],e[2],1.2) for e in seat];OT=cKDTree([o[:2] for o in oc]);or_=np.array([o[2] for o in oc]);last={}
+for i in range(0,n,2):
+    for sd in(-1,1):
+        m=np.array([-t[i,1],t[i,0]])*sd;ks=[6,5,4,3,1,2,0,6];rng.shuffle(ks)
+        for ty in ks:
+            gap={0:170,1:120,2:220,3:34,4:70,5:40,6:22}[ty]
+            if i*2-last.get((ty,sd),-999)<gap:continue
+            done=False
+            for off in ([HW+3.6,HW+5,HW+6.5,HW+8.5,HW+11,HW+15] if ty not in(2,5) else [HW+3.4,HW+4.4]):
+                x,y=R[i]+m*off;r_=rad[ty]
+                if T.query([x,y])[0]<HW+(2.4 if ty in(5,6) else 3.0) or od(x,y)<(r_*.62) or inside(x,y,1.2) or smp(sea,x,y)>90:continue
+                pts=[(x+t[i,0]*a*r_*.8+m[0]*b*.8,y+t[i,1]*a*r_*.8+m[1]*b*.8) for a in(-1,0,1) for b in(-1,0,1)]
+                if any(smp(top,*q)[0]>108 or smp(top,*q)[1]>120 or smp(top,*q)[2]>60 for q in pts):continue
+                if any(math.dist((x,y),oc[j][:2])<or_[j]+r_*.72 for j in OT.query_ball_point([x,y],6.5)) or any(math.dist((x,y),(e[0],e[2]))<r_+rad[e[4]]+.3 for e in kit[-30:]):continue
+                f=-m;kit.append([round(float(x),2),round(gy(x,y),2),round(float(y),2),round(math.atan2(f[0],f[1]),3),ty]);last[(ty,sd)]=i*2;done=True;break
+            if done:break
+print('kit',len(kit),{k:sum(e[4]==k for e in kit) for k in range(7)})
+C.update(kit=kit,trees=tr,park=pk,prop=pr,crowd=cr,lots=[[round(float(v),3) for v in q] for q in lots],seat=seat);json.dump(C,open(A,'w'),separators=(',',':'));np.array(grass,'f4').tofile('/home/claude/veloce/a/city/tlv_grass.bin')
 print('lots',len(lots),{k:sum(q[7]==k for q in lots) for k in(0,1,2)},'cars',len(pk),'trees',len(tr),'grass',len(grass),'seats',len(seat),os.path.getsize(A))
