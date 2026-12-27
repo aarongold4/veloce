@@ -163,21 +163,25 @@ export function tokyoStreet(W,cj){const tr=W.track,sc=W.scene;const c=document.c
   // horizontal traffic signals at the crossings
   const dk=patch(new T.MeshStandardMaterial({color:0x3a3d40,roughness:.5,metalness:.4}),{key:'sigp'}),lens=[0x0bd6a0,0xffa000,0xff2010].map((e,i)=>patch(new T.MeshStandardMaterial({color:0x080808,emissive:e,emissiveIntensity:i===0?7:.05}),{key:'lens'+i}));for(let s=150;s<tr.len;s+=310)for(const d of [-1,1]){const a=tr.at(s+(d>0?6:0)),l=d*(tr.hw+1.5),h=new T.Group();h.position.set(a.x-a.tz*l,0,a.z+a.tx*l);h.rotation.y=Math.atan2(a.tx,a.tz)+Math.PI;const add=(g,m,x,y,z)=>{const q=new T.Mesh(g,m);q.position.set(x,y,z);h.add(q)};add(new T.CylinderGeometry(.09,.12,6.2,10),dk,0,3.1,0);add(new T.CylinderGeometry(.05,.05,3.6,8).rotateZ(Math.PI/2),dk,d*1.8,5.7,0);add(new T.BoxGeometry(1.25,.42,.26),dk,d*3.1,5.7,.1);lens.forEach((m,i)=>add(new T.CylinderGeometry(.145,.145,.05,18).rotateX(Math.PI/2),m,d*3.1+(i-1)*.38,5.7,.25));sc.add(h)}}
 const lodOne=(m,px,pz)=>{const b=m.boundingSphere,c=b.center,D=Math.hypot(c.x-px,c.z-pz)-b.radius,s=m.userData;s.d=D;m.visible=D<s.lod*(s.small?LOW.k:1);if(s.small){if(s.cs===undefined)s.cs=m.castShadow;m.castShadow=s.cs&&D<38}if(s.shade){s.cs??=m.castShadow;m.castShadow=s.cs&&D<s.shade}};
-// Once a place is built nothing in it moves. Gather it into areas: a far area is passed over whole, and nobody asks ten thousand objects where they are several times a frame.
-export function settle(W){const S=W.scene,still=new T.Group(),areas=new Map(),rest=[],inLod=new Set(W.lod||[]),loose=[];still.name='still';let n=0;
+// Once a place is built nothing in it moves. It is sorted into areas so that a far one is passed over whole, and the scene only ever holds what is in range,
+// always in the order it was built: shadows are drawn in that order, and hopping between materials there costs more than the drawing.
+export function settle(W){const S=W.scene,still=new T.Group(),areas=new Map(),rest=[],inLod=new Set(W.lod||[]),order=[];still.name='still';
   for(const m of S.children){if(!(m.isInstancedMesh||(m.isMesh&&!m.matrixAutoUpdate))||m.children.length){rest.push(m);continue}
-    if(m.matrixAutoUpdate){m.updateMatrix();m.matrixAutoUpdate=false}m.updateMatrixWorld(true);n++;let g=still;
-    if(inLod.has(m)&&m.boundingSphere){inLod.delete(m);const c=m.boundingSphere.center,k=Math.floor(c.x/120)+','+Math.floor(c.z/120);g=areas.get(k);if(!g){g=new T.Group();g.L=[];g.matrixAutoUpdate=false;areas.set(k,g);still.add(g)}g.L.push(m)}
-    m.parent=g;g.children.push(m)}
-  S.children=rest;S.add(still);still.matrixAutoUpdate=false;still.updateMatrixWorld=()=>{};
-  for(const g of areas.values()){const b=new T.Box3();let far=0;for(const m of g.L){b.expandByPoint(m.boundingSphere.center);far=Math.max(far,m.userData.lod+m.boundingSphere.radius)}const c=b.getCenter(new T.Vector3());g.cx=c.x;g.cz=c.z;g.cr=Math.hypot(b.max.x-b.min.x,b.max.z-b.min.z)/2;g.far=far;g.age=9}
-  W.areas=[...areas.values()];W.loose=[...inLod];W.settled=[n,W.areas.length,rest.length,W.loose.length]}
+    if(m.matrixAutoUpdate){m.updateMatrix();m.matrixAutoUpdate=false}m.updateMatrixWorld(true);
+    if(inLod.has(m)&&m.boundingSphere){inLod.delete(m);const c=m.boundingSphere.center,k=Math.floor(c.x/120)+','+Math.floor(c.z/120);let g=areas.get(k);if(!g)areas.set(k,g={L:[],on:true});g.L.push(m)}
+    else m.free=true;/* looks after its own visibility */m.parent=still;order.push(m)}
+  S.children=rest;S.add(still);still.children=order;still.matrixAutoUpdate=false;still.updateMatrixWorld=()=>{};
+  for(const g of areas.values()){const b=new T.Box3();let far=0;for(const m of g.L){b.expandByPoint(m.boundingSphere.center);far=Math.max(far,m.userData.lod+m.boundingSphere.radius)}const c=b.getCenter(new T.Vector3());g.cx=c.x;g.cz=c.z;g.cr=Math.hypot(b.max.x-b.min.x,b.max.z-b.min.z)/2;g.far=far}
+  W.still=still;W.order=order;W.areas=[...areas.values()];W.loose=[...inLod];W.settled=[order.length,W.areas.length,rest.length,W.loose.length]}
+// everything back in the scene, for preparing or disposing of the whole place
+export function unfold(W){if(W.order){W.still.children=W.order;W.fresh=true}}
 let beat=0;
 export function lodUpdate(W,cam){if(!W.lod)return;W.crowd?.(cam);const p=cam.position,px=p.x,pz=p.z;if(!W.areas){for(const m of W.lod)lodOne(m,px,pz);return}
-  for(const m of W.loose)lodOne(m,px,pz);const jump=W.lx===undefined||Math.hypot(W.lx-px,W.lz-pz)>12;W.lx=px;W.lz=pz;beat++;
-  for(let i=0;i<W.areas.length;i++){const g=W.areas[i],D=Math.hypot(g.cx-px,g.cz-pz)-g.cr;if(D>g.far){g.visible=false;continue}
+  for(const m of W.loose)lodOne(m,px,pz);const jump=W.fresh!==false||Math.hypot(W.lx-px,W.lz-pz)>12;W.lx=px;W.lz=pz;W.fresh=false;beat++;let ch=jump;
+  for(let i=0;i<W.areas.length;i++){const g=W.areas[i],D=Math.hypot(g.cx-px,g.cz-pz)-g.cr;if(D>g.far){if(g.on||jump){g.on=false;ch=true;for(const m of g.L)m.visible=false}continue}
     // close by, every frame; further out the swaps are too small to see and can take turns
-    if(g.visible&&!jump&&D>70&&(beat+i)%5)continue;g.visible=true;for(const m of g.L)lodOne(m,px,pz)}}
+    if(g.on&&!jump&&D>70&&(beat+i)%5)continue;g.on=true;for(const m of g.L){const v=m.visible;lodOne(m,px,pz);if(m.visible!==v)ch=true}}
+  if(ch){const L=[],O=W.order;for(let i=0;i<O.length;i++)if(O[i].visible||O[i].free)L.push(O[i]);W.still.children=L}}
 // Reflections skip small fittings past a short range.
-export function lodIndirect(W,on){LOW.on=on;if(!W.lod)return;if(W.areas){for(const g of W.areas){if(on){g.v=g.visible;const D=Math.hypot(g.cx-W.lx,g.cz-W.lz)-g.cr;if(D>150)g.visible=false}else g.visible=g.v;if(g.v)indirect(g.L,on)}indirect(W.loose,on)}else indirect(W.lod,on)}
+export function lodIndirect(W,on){LOW.on=on;if(!W.lod)return;if(W.areas){for(const g of W.areas)if(g.on)indirect(g.L,on);indirect(W.loose,on)}else indirect(W.lod,on)}
 function indirect(L,on){for(const m of L){const s=m.userData;if(on){s.v=m.visible;m.visible=s.v&&s.d<(s.small?35:s.shade?70:150)}else m.visible=s.v}}

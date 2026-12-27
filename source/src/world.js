@@ -10,7 +10,7 @@ export const CITY={
 const V=(...a)=>new T.Vector3(...a);
 const rnd=(()=>{let s=9;return ()=>(s=(s*16807)%2147483647)/2147483647})();
 export async function buildWorld(k,renderer,say=()=>{}){
-  const C=CITY[k],scene=new T.Scene(),kk=k==='lax'?'tlv':k,W={k,C,scene,anim:[],dispose(){for(const c of W.cars||[])scene.remove(c.group);release(scene);W.env?.dispose()}};
+  const C=CITY[k],scene=new T.Scene(),kk=k==='lax'?'tlv':k,W={k,C,scene,anim:[],dispose(){for(const c of W.cars||[])scene.remove(c.group);if(W.order)W.still.children=W.order;release(scene);W.env?.dispose()}};
   say('Loading map');const [cj,bin]=await Promise.all([fetch(`a/city/${k}.json?v=${__V__}`).then(r=>r.json()),fetch(`a/city/${k}.bin?v=${__V__}`).then(r=>r.arrayBuffer()),MeshoptDecoder.ready]);
   const tr=W.track=new Track(cj);const hl=new DataView(bin).getUint32(0,true),hd=JSON.parse(new TextDecoder().decode(new Uint8Array(bin,4,hl))),B0=4+hl;
   G.uSun.value.set(Math.cos(C.sunAz)*Math.cos(C.sunEl),Math.sin(C.sunEl),Math.sin(C.sunAz)*Math.cos(C.sunEl));G.uFogA.value.setRGB(...C.fogA);G.uFogB.value.setRGB(...C.fogB);G.uFogD.value=C.fogD;G.uFogH.value=C.fogH;G.uWet.value=C.wet;G.uNight.value=C.night;G.uReflOn.value=C.wet?1:0;
