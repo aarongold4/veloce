@@ -86,7 +86,15 @@ async function tokyoMat(W){await roomsTex();const [wl,rf]=await Promise.all([arr
   const m=new T.MeshStandardMaterial({roughness:.6,metalness:0,side:T.DoubleSide});
   return patch(m,{key:'tyoC',uniforms:{sgn:{value:W.signTex},us:{value:1024},wl:{value:wl},rf:{value:rf}},...BV,fpars:'uniform sampler2D rf,sgn;flat varying vec2 vL;varying vec2 vB;varying vec3 vWN;varying float vH;vec3 emi;vec4 mt;float stl;\n'+WL+ROOM+PAL('tyo')+'uniform sampler2D sgn_;\n'.slice(0,0)+TKY+DEEP('tyo'),
     color:`${wallUV} emi=vec3(0.);mt=vec4(.5,.5,.8,0.);stl=0.;float seed=vL.y;vec3 c=texture2D(rf,vW.xz*.12).rgb*.5;
-    gls=0.;int L=int(vL.x+.5);bool st=L>=100&&L<=106;if(!roof){${PX}if(st){c=tky(L,vB,seed,along,vH,sl,vn,Vd,tg,emi,mt,length(vW-cameraPosition));}else{// everything else in the skyline: the same walls and rooms on a plain 3.3 m grid
+    gls=0.;int L=int(vL.x+.5);bool st=L>=100&&L<=106;if(L>=107&&L<=112){/* what stands out from the walls: trim, glass, lamps, steel, screens, washing */${PX}float h=hash1(seed*2.9+1.),h2=hash1(seed*5.3+4.);vec2 wp=vec2(roof?vW.x:along,roof?vW.z:vH);
+      if(L==107){c=(h<.34?vec3(.44,.43,.41):h<.56?vec3(.30,.305,.31):h<.74?vec3(.10,.10,.105):h<.88?vec3(.54,.53,.50):vec3(.25,.17,.12))*wt(2,wp,2.2)*(.84+.3*fbm(wp*.7+seed));c*=1.-.30*smoothstep(.55,.82,fbm(vec2(along*1.3+seed,vH*.16)));mt=vec4(.5,.5,h>.56&&h<.74?.4:.7,0.);}
+      else if(L==108){float F=pow(1.-clamp(vn,0.,1.),3.);c=vec3(.05,.065,.07);emi=vec3(.050,.058,.062)+vec3(.16,.15,.13)*F+vec3(.10,.075,.045)*step(.5,hash1(floor(along/3.2)+seed));emi*=1.-.6*step(abs(fract(along/1.05)-.5),.014);mt=vec4(.5,.5,.10,0.);}
+      else if(L==109){vec3 lc=h<.42?vec3(1.,.80,.52):h<.66?vec3(.80,.93,1.):h<.80?vec3(1.,.30,.55):h<.92?vec3(.20,.85,1.):vec3(1.,.42,.12);c=vec3(.3);emi=lc*3.6;}
+      else if(L==110){c=vec3(.045,.047,.05)*(.8+.4*vnoise(wp*5.));mt=vec4(.5,.5,.5,0.);}
+      else if(L==111){c=vec3(.50,.50,.48)*(.85+.2*vnoise(wp*3.));}
+      else{c=h<.3?vec3(.62,.62,.60):h<.5?vec3(.12,.20,.42):h<.7?vec3(.45,.10,.10):h<.85?vec3(.50,.46,.34):vec3(.14,.30,.24);c*=.8+.3*vnoise(wp*vec2(9.,3.));}
+      if(L!=109&&L!=108){emi+=c*vec3(1.,.80,.56)*(.40*exp(-max(0.,vH-3.)*.075)+.055);if(vWN.y<-.5)emi+=c*vec3(1.,.78,.52)*.16;}}
+    else if(!roof){${PX}if(st){c=tky(L,vB,seed,along,vH,sl,vn,Vd,tg,emi,mt,length(vW-cameraPosition));}else{// everything else in the skyline: the same walls and rooms on a plain 3.3 m grid
       float tq=hash1(seed*1.7+2.);int L2=tq<.40?103:tq<.62?101:tq<.84?100:102;vec2 vb=vec2(along/3.3+hash1(seed)*7.+400.,(vH-4.9)/3.6);c=tky(L2,vb,seed,along,vH,sl,vn,Vd,tg,emi,mt,length(vW-cameraPosition));
       float k=smoothstep(.40,1.2,max(fwidth(vb.x),fwidth(vb.y)));if(k>0.&&vb.y>0.){float on=.35+.65*hash1(floor(vb.y*.25)*3.+seed);emi=mix(emi,mix(vec3(.17,.14,.09),vec3(.11,.13,.15),step(.5,hash1(seed+8.)))*on,k*.8);c=mix(c,c*.8+.01,k);}
       vec2 uv=vb;vec2 id=floor(vb);const float nf=1.;

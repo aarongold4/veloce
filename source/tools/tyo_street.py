@@ -12,7 +12,7 @@ RS=.5;ox,oy=g['x0'],g['y0'];OW,OH=int(g['w']*g['res']/RS),int(g['h']*g['res']/RS
 hz=np.abs(N[:,1])>.3;q=np.round((P[hz][:,:,[0,2]]-[ox,oy])/RS*16).astype(np.int32)
 for t in q:cv2.fillConvexPoly(occ,t,1,shift=4)
 om=lambda x,y:occ[np.clip(((np.asarray(y)-oy)/RS).astype(int),0,OH-1),np.clip(((np.asarray(x)-ox)/RS).astype(int),0,OW-1)]
-MOD=[];SIDE=106;FL=3.2;G0=4.9;stat={}
+FR=[];MOD=[];SIDE=106;FL=3.2;G0=4.9;stat={}
 def modules(a,tx,W,nb,ny_,ang,y1,seed,style,front,dist,bal):
     """a: wall start (x,z); tx: unit along; ny_: outward unit"""
     if dist>80:return
@@ -22,10 +22,10 @@ def modules(a,tx,W,nb,ny_,ang,y1,seed,style,front,dist,bal):
     if style==SIDE:
         if W>4.5 and free(W*.5,1.9):
             r=rng.random()
-            if r<.34 and nf<=10:
+            if r<.46 and nf<=13:
                 u=W*rng.uniform(.3,.7)
                 for f in range(-1,nf):put(u,G0+f*FL if f>=0 else G0-FL,23)
-            elif r<.62:
+            elif r<.70:
                 u=W*rng.uniform(.2,.8)
                 for f in range(-1,nf):put(u,G0+f*FL,27)
             for f in range(nf):
@@ -59,7 +59,7 @@ for b in range(nb_):
     rng.seed(b*7+1)
     if y1>46 and rng.random()<.45:continue
     if rng.random()<.14:continue
-    done+=1;style=rng.choice(styles if y1<46 else [100,100,101,103,103,102]);seed=S[s];bal=(rng.choice([21,21,22]) if style in(100,105) and y1<50 and rng.random()<.85 else 0)
+    done+=1;style=rng.choice(styles if y1<46 else [100,100,101,103,103,102]);seed=S[s];bal=(rng.choice([21,21,22]) if style in(100,105) and y1<50 and rng.random()<.42 else 0)
     ang=np.arctan2(N[s:e,0],N[s:e,2]);idx=np.where(v)[0];off=(p[:,0,0]*np.sin(ang)+p[:,0,2]*np.cos(ang))
     gr={}
     for i in idx:gr.setdefault((round(ang[i]/.06),round(off[i]/.35)),[]).append(i)
@@ -74,16 +74,16 @@ for b in range(nb_):
         L[s+l]=ls;U[s+l,:,0]=((al-u0)/W*nbay if nbay else 0);U[s+l,:,1]=(p[l][:,:,1]-G0)/FL
         if W>2.2 and ybot<4 and md<80 and ytop>7:
             start=np.array([nx,nz])*off[l[0]]+tx*u0;ar=np.linalg.norm(np.cross(p[l][:,1]-p[l][:,0],p[l][:,2]-p[l][:,0]),axis=1).sum()/2
-            if ar>.8*W*(ytop-max(ybot,0)):modules(start,tx,W,nbay,o,math.atan2(o[0],o[1]),ytop,seed,ls,front,md,bal)
+            if ar>.8*W*(ytop-max(ybot,0)):modules(start,tx,W,nbay,o,math.atan2(o[0],o[1]),ytop,seed,ls,front,md,bal);md<62 and ls!=SIDE and float(o@tor)>.2 and FR.append((start,tx,np.array(o),W,nbay,ytop,ls,seed,md,bal,front))
     # rooftop kit on flat roofs
     if dist<75:
         rf=np.where(N[s:e,1]>.9)[0]
         if len(rf):
             ar=.5*np.linalg.norm(np.cross(p[rf][:,1]-p[rf][:,0],p[rf][:,2]-p[rf][:,0]),axis=1)
-            for i in rf[np.argsort(-ar)[:3]]:
+            for i in rf[np.argsort(-ar)[:6]]:
                 if ar[list(rf).index(i)]<14:continue
-                w=p[i].mean(0);MOD.append((w[0],w[1],w[2],math.atan2(*tan[T.query(w[[0,2]])[1]][::1])+math.pi/2,rng.choice([25,30,30,26 if y1<40 else 30]),seed))
-print('restyled',done,'modules',len(MOD))
+                w=p[i].mean(0);MOD.append((w[0],w[1],w[2],math.atan2(*tan[T.query(w[[0,2]])[1]][::1])+math.pi/2,rng.choice([25,25,30,30,26 if y1<40 else 30]),seed))
+print('fronts',len(FR));print('restyled',done,'modules',len(MOD))
 # ---- infill
 NP,NN,NU,NL,NS=[],[],[],[],[]
 def tri(a,b,c,nr,ua,ub,uc,l,s):
@@ -118,12 +118,12 @@ for side in(-1,1):
             ok=True;break
         # never wall off a junction: the carriageway of a side street is open ground beyond the kerb
         if not ok:i+=1.5;continue
-        fl=rng.choice([2,3,4,4,5,5,6,6,7,8,9,10,11]);fl=min(fl,int(W*1.5));y1=G0+fl*FL+rng.uniform(.9,1.6);sty=rng.choice([100,100,101,102,103,104,104,105]);seed=rng.randrange(251);bal=rng.choice([21,22]) if sty in(100,105) and rng.random()<.8 else 0
+        fl=rng.choice([2,3,4,4,5,5,6,6,7,8,9,10,11]);fl=min(fl,int(W*1.5));y1=G0+fl*FL+rng.uniform(.9,1.6);sty=rng.choice([100,100,101,102,103,104,104,105]);seed=rng.randrange(251);bal=rng.choice([21,22]) if sty in(100,105) and rng.random()<.38 else 0
         box(o,t,m,W,Dp,-.2,y1,[sty,SIDE,SIDE if rng.random()<.5 else sty,SIDE],seed);cv2.fillConvexPoly(occ,np.round((np.array([o,o+t*W,o+t*W+m*Dp,o+m*Dp])-[ox,oy])/RS*16).astype(np.int32),1,shift=4);inf.append((o,t,m,W,Dp,y1))
-        nb=max(1,int(round(W/(3.1 if sty in(100,105,102) else 3.4))));modules(o,t,W,nb,-m,math.atan2(-m[0],-m[1]),y1,seed,sty,True,f,bal)
+        nb=max(1,int(round(W/(3.1 if sty in(100,105,102) else 3.4))));modules(o,t,W,nb,-m,math.atan2(-m[0],-m[1]),y1,seed,sty,True,f,bal);FR.append((o,t,-m,W,nb,y1,sty,seed,f,bal,True))
         for (a,tt,no) in((o+t*W,m,t),(o,m,-t)):modules(a,tt,Dp,0,no,math.atan2(no[0],no[1]),y1,seed,SIDE,False,f,0)
         if fl>3:
-            w2,d2=min(W*.55,4.2),3.4;box(o+t*(W-w2-.5)+m*(Dp-d2-1),t,m,w2,d2,y1-.9,y1+2.3,[SIDE]*4,seed);c_=o+t*W*.35+m*Dp*.3;MOD.append((c_[0],y1-.9,c_[1],math.atan2(-m[0],-m[1]),rng.choice([25,30,26 if W>6 else 30]),seed))
+            w2,d2=min(W*.55,4.2),3.4;box(o+t*(W-w2-.5)+m*(Dp-d2-1),t,m,w2,d2,y1-.9,y1+2.3,[SIDE]*4,seed);c_=o+t*W*.35+m*Dp*.3;MOD.append((c_[0],y1-.9,c_[1],math.atan2(-m[0],-m[1]),rng.choice([25,30,26 if W>6 else 30]),seed));c_=o+t*W*.22+m*Dp*.66;MOD.append((c_[0],y1-.9,c_[1],math.atan2(-m[0],-m[1])+1.57,rng.choice([25,30]),seed))
         i+=(W+rng.choice([.3,.4,.5,.6,.9]))/2+(rng.uniform(3,7) if rng.random()<.08 else 0)
 print('infill',len(inf),'modules',len(MOD))
 P=np.concatenate([P,np.array(NP)]);N=np.concatenate([N,np.array(NN,float)]);U=np.concatenate([U,np.array(NU,float)]);L=np.r_[L,NL];S=np.r_[S,NS]
@@ -174,6 +174,132 @@ for side in(-1,1):
                 off=[ (v[0]-hc[0]) for v in hs]
                 if max(map(abs,off))>1.6 or (hc[1]@nn)<.98:continue
                 p=o+dr*hc[0]+hc[1]*.35;scr.append([round(float(p[0]),2),y,round(float(p[1]),2),round(math.atan2(hc[1][0],hc[1][1]),3)]);last=i;break
+
+# ---- relief: everything that stands out from a wall is built for real, after the signs have claimed their places
+RP,RN,RU,RL_,RS_=[],[],[],[],[];deep=[];board=[];cnt={};skw=np.array([(v[0],v[1],v[2]) for v in scr]) if scr else np.zeros((0,3));sg2=[]
+def rb(a,tx,o,u0,u1,e0,e1,y0,y1,l,sd,cap=3):
+    p=lambda u,e:(a[0]+tx[0]*u+o[0]*e,a[1]+tx[1]*u+o[1]*e);A,B,C_,D_=p(u0,e1),p(u1,e1),p(u1,e0),p(u0,e0)
+    def qd(q0,q1,q2,q3,nr,uv=((0,0),(1,0),(1,1),(0,1))):
+        v=[np.array(q,float) for q in(q0,q1,q2,q3)];w=list(uv)
+        if np.dot(np.cross(v[1]-v[0],v[2]-v[0]),nr)<0:v=v[::-1];w=w[::-1]
+        for t3 in((0,1,2),(0,2,3)):RP.append([v[k] for k in t3]);RN.append(nr);RU.append([w[k] for k in t3]);RL_.append(l);RS_.append(sd)
+    up=lambda q,y:(q[0],y,q[1])
+    qd(up(A,y0),up(B,y0),up(B,y1),up(A,y1),(o[0],0,o[1]))
+    for q0,q1,sgn in((D_,A,-1),(B,C_,1)):qd(up(q0,y0),up(q1,y0),up(q1,y1),up(q0,y1),(tx[0]*sgn,0,tx[1]*sgn))
+    if cap&1:qd(up(A,y1),up(B,y1),up(C_,y1),up(D_,y1),(0,1,0))
+    if cap&2:qd(up(A,y0),up(B,y0),up(C_,y0),up(D_,y0),(0,-1,0))
+for fi,(a,tx,o,W,nb,y1,sty,sd,md,bal,front) in enumerate(FR):
+    if W<3.6 or y1<8.5 or nb<1:continue
+    r=random.Random(fi*131+7);nf=int((y1-G0-.4)/FL);bw=W/nb;near=md<40
+    if nf<1 or nb*nf>420:continue
+    X=lambda u,e:(a[0]+tx[0]*u+o[0]*e,a[1]+tx[1]*u+o[1]*e)
+    us=np.linspace(.25,W-.25,max(3,int(W/1.6)))
+    room_=lambda e:all(om(*X(u,e))==0 and T.query(X(u,e))[0]>HW+1.45 for u in us)
+    c=X(W/2,.3);scrn=len(skw) and np.any((np.hypot(skw[:,0]-c[0],skw[:,2]-c[1])<W/2+3.5)&(skw[:,1]>G0)&(np.abs((skw[:,0]-a[0])*o[0]+(skw[:,2]-a[1])*o[1])<2.2))
+    r9=room_(.9);r17=room_(1.75);kind='plain'
+    if not room_(.45):continue
+    # coping, corner piers and the band over the shops
+    rb(a,tx,o,-.06,W+.06,-.05,.20,y1-.42,y1+.05,107,sd)
+    if front:
+        rb(a,tx,o,0,W,0,.34,G0+.30,G0+.62,107,sd)
+        if r9 and r.random()<.5:
+            rb(a,tx,o,.05,W-.05,.1,.95,G0+.24,G0+.36,107,sd)
+            if r.random()<.6:rb(a,tx,o,.12,W-.12,.955,.985,G0+.27,G0+.33,109,sd,0)
+    if sty in(100,105) and not bal and r17 and not scrn:
+        kind='flats';D=r.choice([1.15,1.3,1.45]);par=r.choice([107,107,108,108,110]);h=1.05;sp=0 if W<7 or r.random()<.6 else r.choice([1,nb-2]) if nb>=3 else 0
+        for f in range(nf):
+            y=G0+f*FL
+            if y+2.2>y1-.3 or f==0 and front:
+                if y+2.2>y1-.3:continue
+            rb(a,tx,o,.08,W-.08,0,D,y-.20,y+.03,107,sd);rb(a,tx,o,.08,W-.08,D-(.12 if par==107 else .05),D,y+.03,y+h,par,sd,1)
+            if par!=107:rb(a,tx,o,.08,W-.08,D-.075,D+.015,y+h,y+h+.05,107,sd)
+            for u in(.08,W-.08-.10):rb(a,tx,o,u,u+.10,0,D-.1,y+.03,y+h,par,sd,1)
+            for i in range(1,nb):
+                if near:rb(a,tx,o,i*bw-.025,i*bw+.025,.02,D-.16,y+.03,y+(2.0 if (i+sd)%2 else 2.9),111,sd,0)
+            for i in range(nb):
+                z=r.random();u=(i+.5)*bw
+                if z<.34:rb(a,tx,o,u-.11,u+.11,.05,.24,y+2.62,y+2.78,109,(sd//4)*4+1,2)
+                if near and z>.80:rb(a,tx,o,u-.55,u+.25,.06,.42,y+.05,y+.68,111,sd,1)
+                elif near and z>.64:rb(a,tx,o,u-.95,u+.95,D-.46,D-.42,y+1.86,y+1.90,110,sd,0);[rb(a,tx,o,u-.85+q*.42,u-.85+q*.42+r.uniform(.24,.36),D-.45,D-.43,y+1.86-r.uniform(.5,.95),y+1.86,112,r.randrange(251),0) for q in range(4) if r.random()<.8]
+        deep.append((a,tx,o,W,G0-.4,y1,D))
+        if W>8 and r.random()<.6:
+            i=r.randrange(1,nb);rb(a,tx,o,i*bw-.16,i*bw+.16,0,D+.06,G0-.2,y1-.1,107,sd)
+    elif sty==101:
+        z=r.random()
+        if z<.5:
+            kind='shade'
+            for f in range(nf):
+                y=G0+f*FL
+                for yy,e in((.80*FL+.02,.55 if r9 else .30),(.28*FL-.10,.22)):rb(a,tx,o,0,W,0,e,y+yy,y+yy+.09,107,sd)
+        else:
+            kind='fins';k=2 if bw>2.4 else 1
+            for i in range(nb*k+1):u=min(W-.05,max(.05,i*bw/k));rb(a,tx,o,u-.045,u+.045,0,.46,G0+.62,y1-.42,107,sd,0)
+        if r.random()<.35:rb(a,tx,o,0,W,.2,.235,y1-.30,y1-.22,109,sd,0)
+    elif sty==103:
+        z=r.random()
+        if z<.42 and W>5:
+            kind='frame';e=.62 if r9 else .35
+            for u in(0,W-.42):rb(a,tx,o,u,u+.42,0,e,G0+.62,y1+.35,107,sd)
+            rb(a,tx,o,0,W,0,e,y1-.25,y1+.40,107,sd);led=r.random()<.55
+            if led:
+                for u in(.42,W-.46):rb(a,tx,o,u,u+.04,e-.10,e-.02,G0+.7,y1-.25,109,sd,0)
+                rb(a,tx,o,.42,W-.42,e-.10,e-.02,y1-.30,y1-.255,109,sd,0)
+        else:
+            kind='mull'
+            for i in range(nb+1):u=min(W-.04,max(.04,i*bw));rb(a,tx,o,u-.035,u+.035,0,.26,G0+.62,y1-.42,107,sd,0)
+            for f in range(1,nf):rb(a,tx,o,0,W,0,.14,G0+f*FL-.05,G0+f*FL+.03,107,sd)
+    elif sty==102:
+        kind='hood'
+        for f in range(nf):
+            y=G0+f*FL
+            for i in range(nb):
+                u=(i+.5)*bw;w=.31*bw+.05
+                if near:
+                    for q in(-1,1):rb(a,tx,o,u+q*w-.05,u+q*w+.05,0,.34,y+.22*FL,y+.80*FL,107,sd,0)
+                rb(a,tx,o,u-w-.05,u+w+.05,0,.44,y+.80*FL,y+.80*FL+.10,107,sd)
+                if near:rb(a,tx,o,u-w-.05,u+w+.05,0,.30,y+.22*FL-.07,y+.22*FL,107,sd)
+    else:
+        kind='mixed'
+        for i in range(nb+1):u=min(W-.12,max(.12,i*bw));rb(a,tx,o,u-.12,u+.12,0,.20,G0+.62,y1-.42,107,sd,0)
+        for f in range(1,nf):rb(a,tx,o,0,W,0,.12,G0+f*FL-.16,G0+f*FL+.10,107,sd)
+        if r.random()<.4 and r9 and near and not scrn:
+            for f in range(1,nf):
+                if r.random()<.7:
+                    for i in range(nb):
+                        if r.random()<.8:rb(a,tx,o,i*bw+.2,(i+1)*bw-.2,.0,.40,G0+f*FL+.10,G0+f*FL+.16,110,sd);rb(a,tx,o,i*bw+.2,(i+1)*bw-.2,.37,.40,G0+f*FL+.16,G0+f*FL+.62,110,sd,0)
+    cnt[kind]=cnt.get(kind,0)+1
+    # an open stair up one end of a narrow block
+    if front and kind in('mixed','hood','shade') and W>7.2 and nf<=11 and r17 and not scrn and r.random()<.34:
+        u=1.55 if r.random()<.5 else W-1.55;w=X(u,.16)
+        for f in range(-1,nf):MOD.append((w[0],G0+f*FL,w[1],math.atan2(o[0],o[1]),23,sd))
+        rb(a,tx,o,u-1.42,u-1.34,.1,1.55,.0,y1-.5,110,sd,0);deep.append((X(u-1.5,0),tx,o,3.0,.5,y1,1.6));cnt['stair']=cnt.get('stair',0)+1
+    # tenants' signs stacked up the corner
+    if front and md<HW+22 and kind!='flats' and nf>=2 and r.random()<(.80 if sty==104 else .55):
+        sc=r.uniform(.82,1.12);u=r.choice([.14,W-.14]);e=.475*sc+.24;m_=min(nf,r.choice([2,3,4,5,6]))
+        q=X(u,e)
+        if om(*X(u,1.3))==0 and T.query(X(u,1.15))[0]>HW+1.35:
+            y=G0+.75+1.55*sc
+            for j in range(m_):
+                if y+1.6*sc>y1-.2:break
+                sg2.append([round(q[0],2),round(y,2),round(q[1],2),round(math.atan2(tx[0],tx[1]),3),r.randrange(16),round(sc,2),0]);y+=3.1*sc+.10
+            rb(a,tx,o,u-.05,u+.05,.05,.16,G0+.6,y-1.5*sc,110,sd,0);cnt['column']=cnt.get('column',0)+1
+    # rooftops: rails, and here and there a lit board on a frame
+    if front and near and r.random()<.42:
+        m_=max(2,int(W/1.7))
+        for i in range(m_+1):u=.1+i*(W-.2)/m_;rb(a,tx,o,u-.025,u+.025,-.30,-.25,y1,y1+1.05,110,sd,0)
+        for y in(.55,1.03):rb(a,tx,o,.1,W-.1,-.295,-.255,y1+y,y1+y+.045,110,sd,0)
+    if front and W>=5.5 and 9<y1<34 and md<HW+20 and r.random()<.75:
+        w=min(W*.95,r.uniform(6.5,10));q=X(W/2,-w*.36-.3);tq=tan[T.query(c)[1]];fd=np.array(o)*.62-tq*.78;fd/=np.linalg.norm(fd) # turned to meet the traffic
+        if om(*q) and all(math.dist((q[0],q[1]),(v[0],v[2]))>48 for v in board):board.append([round(q[0],2),round(y1+.1,2),round(q[1],2),round(math.atan2(fd[0],fd[1]),3),round(w,2),(len(board)*3+r.randrange(2))%8])
+# signs give way to deep balconies and stairs
+def clear(v):
+    for a,tx,o,W,y0,y1,D in deep:
+        dx,dz=v[0]-a[0],v[2]-a[1];e=dx*o[0]+dz*o[1]
+        if -.5<e<D+.45 and -.35<dx*tx[0]+dz*tx[1]<W+.35 and y0-1.2<v[1]<y1+1:return False
+    return True
+b0=len(sg);sg=[v for v in sg if clear(v)];b1=len(sg);sg2=[v for v in sg2 if clear(v)];sg=[v for v in sg if all(math.dist(v[:3],w[:3])>1.9 for w in sg2)]+sg2;print('signs',b0,'->',b1,'with stacks',len(sg),'boards',len(board),'relief tris',len(RP),cnt)
+z=np.load('tyo_b.npz');np.savez('tyo_b.npz',P=np.r_[z['P'],np.array(RP,'f4').reshape(-1,3)],N=np.r_[z['N'],np.repeat(np.array(RN,'f4'),3,0)],U=np.r_[z['U'],np.array(RU,'f4').reshape(-1,2)],L=np.r_[z['L'],np.repeat(np.array(RL_,'u1'),3)],S=np.r_[z['S'],np.repeat(np.array(RS_,int)%251,3).astype('u1')])
+C['board']=board
 C['signs']=sg;C['vend']=vm;C['scr']=scr
 # signs already claim some wall: drop balconies and stairs behind them
 ks=cKDTree(np.array([(s[0],s[1],s[2]) for s in sg]));M=[]
@@ -184,5 +310,15 @@ sk=np.array([(s[0],s[1],s[2]) for s in scr]);MOD=[m for m in M if not(m[4] in(21
 occ2=cv2.distanceTransform((occ==0).astype(np.uint8),cv2.DIST_L2,5)*RS;od=lambda x,y:occ2[int((y-oy)/RS),int((x-ox)/RS)] if 0<=int((y-oy)/RS)<OH and 0<=int((x-ox)/RS)<OW else 9
 for k,r in(('trees',.9),('prop',.7)):
     b=len(C[k]);C[k]=[t for t in C[k] if od(t[0],t[2])>r];print(k,b,'->',len(C[k]))
+# street trees stand further apart where there are shopfronts to see; parks and shrine groves stay thick
+fw=cKDTree(np.array([(a[0]+tx[0]*u,a[1]+tx[1]*u) for a,tx,o,W,*_ in FR for u in np.arange(1,W,2.5)]));keep=[];lastk={}
+for t in C['trees']:
+    dr_,i_=T.query((t[0],t[2]))
+    if dr_<HW+10 and fw.query((t[0],t[2]))[0]<17:
+        sd_=1 if (t[0]-R[i_][0])*-tan[i_][1]+(t[2]-R[i_][1])*tan[i_][0]>0 else 0
+        if any(min(abs(i_-q_),n-abs(i_-q_))<11 for q_ in lastk.get(sd_,[])):continue
+        lastk.setdefault(sd_,[]).append(i_)
+    keep.append(t)
+print('street trees thinned',len(C['trees']),'->',len(keep));C['trees']=keep
 np.array([m[:4] for m in MOD],'f4').tofile('tyo_mod_f.bin');np.array([(m[4],m[5]) for m in MOD],'u1').tofile('tyo_mod_b.bin')
 json.dump(C,open('tyo_city.json','w'));print('signs',len(sg),'vend',len(vm),'screens',len(scr),'modules',len(MOD),{t:sum(m[4]==t for m in MOD) for t in range(21,32)})
