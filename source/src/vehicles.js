@@ -37,9 +37,9 @@ function build(k){const P=[],N=0,M=[],I=[];const put=(x,y,z,m)=>{P.push(x,y,z);M
  addLow(g,.22,.03);g.computeBoundingSphere();return g}
 const cache={};export const vehicle=id=>cache[id]??=build(KIND[id]);
 export function vehicleMat(id,night){const k=KIND[id],f=x=>(+x).toFixed(3),zF=k.L/2,w0=zF-k.fo,w1=w0-k.wb;
- return patch(new T.MeshStandardMaterial({roughness:.3,metalness:0,side:T.DoubleSide,envMapIntensity:1.15}),{key:'veh'+id+(night?1:0),vpars:'attribute float pm;varying vec3 vP,vNo;flat varying float vM,vD;',vert:'vP=position;vNo=normal;vM=pm;vD=fract(instanceMatrix[3].x*.731+instanceMatrix[3].z*.417);',
- fpars:'varying vec3 vP,vNo;flat varying float vM,vD;float rr,me;vec3 em;float bxf(vec2 p,vec2 c,vec2 h,float r){vec2 d=abs(p-c)-h+r;return length(max(d,0.))+min(max(d.x,d.y),0.)-r;}',
- color:`vec3 pc=diffuseColor.rgb,c=pc;rr=.26;me=.0;em=vec3(0.);float ax=abs(vP.x),y=vP.y,z=vP.z,aa=max(length(fwidth(vP)),.0015);vec3 n=normalize(vNo);bool in_=!gl_FrontFacing;int M=int(vM+.5);
+ return patch(new T.MeshStandardMaterial({roughness:.3,metalness:0,side:T.DoubleSide,envMapIntensity:1.15}),{key:'veh'+id+(night?1:0),vpars:'attribute float pm;varying vec3 vP,vNo,vVL;flat varying float vM,vD;',vert:'vP=position;vVL=transpose(mat3(instanceMatrix))*((instanceMatrix*vec4(position,1.)).xyz-cameraPosition);vNo=normal;vM=pm;vD=fract(instanceMatrix[3].x*.731+instanceMatrix[3].z*.417);',
+ fpars:'float glsF;varying vec3 vVL;varying vec3 vP,vNo;flat varying float vM,vD;float rr,me;vec3 em;float bxf(vec2 p,vec2 c,vec2 h,float r){vec2 d=abs(p-c)-h+r;return length(max(d,0.))+min(max(d.x,d.y),0.)-r;}',
+ color:`vec3 pc=diffuseColor.rgb,c=pc;rr=.26;me=.0;em=vec3(0.);glsF=0.;float ax=abs(vP.x),y=vP.y,z=vP.z,aa=max(length(fwidth(vP)),.0015);vec3 n=normalize(vNo);bool in_=!gl_FrontFacing;int M=int(vM+.5);
   vec3 dk=vec3(.018,.019,.021),gl=vec3(.012,.015,.018);
   if(M==0){float dw=min(length(vec2(y-${f(k.r)},z-(${f(w0)}))),length(vec2(y-${f(k.r)},z-(${f(w1)}))));float R=${f(k.r*1.17)};
    if(dw<R&&ax>${f(k.W*.62)}&&y<${f(k.r*2.4)})discard;
@@ -76,19 +76,36 @@ export function vehicleMat(id,night){const k=KIND[id],f=x=>(+x).toFixed(3),zF=k.
     if(sd){float lo=y-${f(k.bl+.022)},hi=${f(k.H-.135)}-y;float a=min(lo,hi);float f0=zf-.17-z,r0=z-zr-${k.H>1.8?'.16':k.t<k.r1-.4?'.10':'.20'};a=min(a,min(f0,r0));${k.blank?`a=min(a,z-(${f(k.B+.02)}));`:''}
      float bp=abs(z-(${f(k.B)}))-.036;${k.D>-5&&k.H<1.8?`bp=min(bp,abs(z-(${f(k.D-.03)}))-.022);`:k.D>-5?`bp=min(bp,abs(z-(${f(k.D)}))-.03);`:''}g=step(0.,a)*step(0.,bp);if(a>-.018&&g<.5)c=vec3(.012),rr=.35;}
     else{float hw=mix(${f(k.W-.085)},${f(k.W-(k.H>1.8?.17:.235))},q);float a=min(min(y-${f(k.bl+.03)},${f(k.H-.125)}-y),hw-.10-ax);${k.blank?'if(n.z<0.)a=-1.;':''}g=step(0.,a);if(a>-.022&&g<.5){c=vec3(.012);rr=.35;}}
-    if(g>.5){ // glass, with the far window and the seat backs just showing
-     float seat=0.;if(sd){float s1=min(abs(z-(${f(k.B-.02)})),abs(z-(${f(k.B-.86)})));seat=smoothstep(.17,.13,s1)*step(y,${f(k.bl+.16)}+.0)+smoothstep(.10,.07,length(vec2(s1,y-${f(k.bl+.21)})));}
-     c=mix(vec3(.040,.050,.055),vec3(.010),clamp(seat,0.,1.));${night?'':'c+=uFogA*.035*(1.-clamp(seat,0.,1.));'}rr=.045;}}
+    if(g>.5){ // glass: look through it at the seats and out of the far windows, with the street mirrored on top
+     vec3 rd=normalize(vVL);float best=9.;vec3 ic=vec3(0.);float sx=rd.x<0.?-1.:1.;
+     float bl=${f(k.bl)},tp=${f(k.H-.13)},B=${f(k.B)},D=${f(k.D>-5?k.D:k.B-1.0)};
+     float tf=(sx*${f(k.W-.17)}-vP.x)/(abs(rd.x)<.001?.001*sx:rd.x);vec3 hf=vP+rd*tf;float zfr=${f((k.c+k.r0)/2-.05)},zre=${f((k.t+k.r1)/2+.05)};
+     vec3 sky=${night?'vec3(.030,.034,.045)':'uFogA*1.05+vec3(.03)'},trim=vec3(.022,.021,.020);
+     if(tf>0.&&hf.z<zfr&&hf.z>zre){bool w=hf.y>bl+.03&&hf.y<tp&&abs(hf.z-B)>.05&&abs(hf.z-D)>.04${k.blank?'&&hf.z>B':''};ic=w?mix(vec3(.05,.052,.05),sky,smoothstep(bl-.05,bl+.30,hf.y+rd.y*2.))*.62:trim;}
+     else{float zt=rd.z>0.?zfr:zre;float te=(zt-vP.z)/(abs(rd.z)<.001?.001:rd.z);vec3 he=vP+rd*te;ic=(te>0.&&he.y>bl+.06&&he.y<tp${k.blank?'&&rd.z>0.':''})?sky*.55:trim;}
+     if(rd.y>.02){float tr=(tp+.03-vP.y)/rd.y;vec3 hr=vP+rd*tr;if(tr<min(tf,3.)&&abs(hr.x)<${f(k.W-.2)})ic=vec3(${night?'.020':'.085'});}
+     // seats: a back and a head-rest, tried as slabs across and along the car
+     for(int r=0;r<2;r++){float zs=(r==0?B-.02:${k.blank?'99.':'D+.10'});if(zs>50.)continue;
+      for(int e=0;e<2;e++){float cx=e==0?.36:-.36;
+       float t1=(zs-vP.z)/(abs(rd.z)<.001?.001:rd.z);vec3 a=vP+rd*t1;float d1=min(bxf(vec2(a.x-cx,a.y),vec2(0.,bl-.02),vec2(.235,.20),.07),bxf(vec2(a.x-cx,a.y),vec2(0.,bl+.245),vec2(.125,.075),.04));
+       float t2=(cx-vP.x)/(abs(rd.x)<.001?.001:rd.x);vec3 b=vP+rd*t2;float ln=(b.y-bl)*-.22;float d2=min(bxf(vec2(b.z-zs-ln,b.y),vec2(0.,bl-.02),vec2(.085,.20),.05),bxf(vec2(b.z-zs-ln,b.y),vec2(0.,bl+.245),vec2(.050,.075),.03));
+       float sh=vD<.3?.10:vD<.6?.045:.024;if(t1>0.&&t1<best&&d1<0.){best=t1;ic=vec3(sh)*vec3(1.05,1.,.93)*(.55+.5*smoothstep(bl-.2,bl+.3,a.y));}if(t2>0.&&t2<best&&d2<0.){best=t2;ic=vec3(sh)*(.35+.45*smoothstep(bl-.2,bl+.3,b.y));}}}
+     // dash top and wheel
+     {float zd=${f(k.r0+.42)};float t3=(zd-vP.z)/(abs(rd.z)<.001?.001:rd.z);vec3 a=vP+rd*t3;if(t3>0.&&t3<best&&abs(a.x)<${f(k.W-.2)}&&a.y<bl+.03)ic=vec3(.018);float wd=abs(length((a-vec3(.36,bl+.0,zd)).xy)-.17);if(t3>0.&&t3<best&&wd<.016)ic=vec3(.012);}
+     vec3 tn=vD>.55?vec3(.48,.51,.50):vec3(.78,.84,.82);if(!sd&&n.z<0.||(sd&&vP.z<B))tn*=${k.D>-5&&k.H>1.6?'.42':'.80'};
+     // the mirrored street: a ragged roofline, sky above, road below
+     vec3 rf=reflect(rd,n);float az=atan(rf.x,rf.z),hz=.10+.20*vnoise(vec2(az*5.+vD*40.+vW.x*.02,3.))+.10*vnoise(vec2(az*17.+vD*9.,7.));float el=rf.y;vec3 sk=${night?'vec3(.035,.038,.055)':'mix(uFogA*1.15,uFogB*1.0+vec3(.05,.08,.14),smoothstep(.05,.7,el))'};float wdw=step(.6,vnoise(vec2(az*46.,el*60.)));vec3 bd=${night?'mix(vec3(.010),vec3(.55,.36,.18),wdw*step(.0,el))':'mix(vec3(.10,.095,.085),vec3(.17,.16,.145),wdw)'};vec3 rfc=el<0.?vec3(${night?'.012':'.055'}):mix(bd,sk,smoothstep(hz-.02,hz+.02,el));
+     float nv=clamp(-dot(rd,n),0.,1.),F=.045+.955*pow(1.-nv,5.);c=vec3(.004);em=ic*tn*(1.-F)+rfc*(F*1.25+.075);glsF=1.;${night?'':'em*=1.;'}rr=.05;}}
    if(y>${f(k.H-.085)}&&g<.5&&vD>.72&&!in_){float rl=abs(ax-${f(k.W-.33)});if(rl<.018){c=vec3(.03);rr=.4;}}}
   else if(M==2){c=y<${f(k.bl+.05)}?dk:pc;if(n.z<-.7){c=vec3(.25);rr=.03;me=1.;}}
   else{float zc=abs(z-(${f(w0)}))<abs(z-(${f(w1)}))?${f(w0)}:${f(w1)};vec2 p=vec2(z-(zc),y-${f(k.r)})/${f(k.r)};float d=length(p),a=atan(p.y,p.x);
    if(d>.70){c=vec3(.017)*(1.+.5*step(.5,fract(a*18.))*step(.97,d));rr=.85;}else{float ns=vD<.35?5.:vD<.7?10.:7.;float sp=abs(fract(a/6.2831853*ns)-.5)*2.;float on=step(mix(.62,.40,d/.7),sp);on=max(on,step(d,.17));on=max(on,step(.62,d));vec3 rm=vD>.85?vec3(.03):vec3(.44,.45,.46);c=mix(vec3(.010),rm*(.75+.35*sp),on);if(d<.07)c=vec3(.08);rr=mix(.8,.28,on);me=on*(vD>.85?.2:.75);if(length(vec2(d-.115,fract(a/6.2831853*5.)-.5)*vec2(1.,.4))<.022)c=vec3(.05);}
    if(abs(n.x)<.3&&d<.93)c=vec3(.01);}
   float dirt=smoothstep(${f(k.g+.45)},${f(k.g)},y)*.25*(M==0?1.:0.);c=mix(c,vec3(.16,.14,.115),dirt*(.4+.6*vnoise(vec2(z*6.,y*9.))));diffuseColor.rgb=c;${night?'em+=c*vec3(1.,.80,.56)*.18;':''}`,
- rough:'roughnessFactor=rr;',metal:'metalnessFactor=me;',emis:'totalEmissiveRadiance+=em;'})}
+ rough:'roughnessFactor=rr;',metal:'metalnessFactor=me;',emis:'totalEmissiveRadiance+=em;',after:'if(glsF>.5){reflectedLight.indirectSpecular*=.12;reflectedLight.indirectDiffuse*=0.;}'})}
 // what is parked where, and the colours people actually buy
 const MIX={lax:[['suv',.25],['sedan',.22],['pickup',.13],['hatch',.08],['van',.06],['cargo',.05]],tlv:[['hatch',.32],['suv',.18],['sedan',.20],['van',.06],['cargo',.06]],tyo:[['kei',.27],['sedan',.20],['hatch',.13],['van',.17],['cargo',.05],['suv',.07]]};
-const COL=['#e9e9e5','#e4e4e0','#9a9da0','#6f7377','#3e4246','#17181a','#1b1d20','#23395a','#5b7f9f','#6f1517','#8c8371','#2d4236','#a34a1f'],WGT=[.13,.05,.13,.13,.14,.12,.05,.09,.045,.06,.03,.015,.01];
+const COL=['#e9e9e5','#e4e4e0','#9a9da0','#6f7377','#3e4246','#17181a','#1b1d20','#23395a','#5b7f9f','#6f1517','#8c8371','#2d4236','#a34a1f'],WGT=[.15,.06,.12,.08,.09,.11,.04,.10,.06,.09,.05,.03,.02];
 const pick=(l,r)=>{for(const [a,w] of l){if(r<w)return a;r-=w}return null};
 export const assign=(k,p)=>{const h=Math.abs(Math.sin(p[0]*12.9898+p[2]*78.233)*43758.5453)%1,h2=(h*977.13)%1;return [pick(MIX[k]||[],h),pick(COL.map((c,i)=>[c,WGT[i]]),h2)||COL[0]]};
 export {T};
