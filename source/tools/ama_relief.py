@@ -186,6 +186,31 @@ def am_front(a,b,seed,nr,base,lo,top,nb,nf,d,own,up,skirt,first,last):
                 F.q4(F.V3(c-.36,yb,e),F.V3(c+.36,yb,e),F.V3(c+.36,yt,.16),F.V3(c-.36,yt,.16),(0,.0,1),22)
                 for t,n in((c-.36,-1),(c+.36,1)):F.q4(F.V3(t,yb,0),F.V3(t,yb,e),F.V3(t,yt,.16),F.V3(t,yt,0),(n,0,0),22)
             hit('buttress')
+    # walls with no arches painted on them get something to look at: arcades, cellar doors, shrines, barred openings
+    if near and raised>2.6 and dd<48 and (int(seed)*37)%101>=40 and all(line.distance(Point(*F.P(L*t,.3)))>HW+.5 for t in(.04,.5,.96)):
+        yb=min(lo,gl-.6);z=rr.random();mid=gl+raised*.52
+        if z<.36 and L>5: # a blind arcade in dressed stone
+            m=max(2,int(round(L/3.1)));w=L/m;ys=max(gl+1.2,base-.75-(w-.7)/2);wl=_sb(0,yb,L,base-.32)
+            for i in range(m):wl=wl.difference(am_arch((i+.5)*w,w-.72,yb-.1,ys))
+            F.extr(wl,0,.26,22);hit('blind arcade')
+            for i in range(m+1):c=min(L-.42,max(.42,i*w));F.bm(c-.40,c+.40,.26,.34,ys-.10,ys+.06,22,'ftsb')
+        else:
+            for y in np.arange(gl+1.5,base-.7,2.1): # courses of dressed stone, with clay pipes to drain the terrace behind
+                F.bm(0,L,0,.07,y,y+.17,22,'ftb')
+                for i in range(int(L/2.4)):c=(i+.5+rr.uniform(-.2,.2))*2.4;F.bm(c-.06,c+.06,0,.17,y-.42,y-.31,21,'fstb') if c<L-.2 else None
+            c=rr.uniform(.3,.7)*L
+            if z<.62 and dd>9.5: # cellar or boathouse door
+                w=min(2.3,L*.5);yd=gl+.15;h=min(2.5,raised-.9);F.extr(am_arch(c,w+.5,yd,yd+h-w/2).difference(am_arch(c,w,yd-.1,yd+h-w/2)),0,.16,20);F.extr(am_arch(c,w,yd,yd+h-w/2),0,.05,107,True)
+                for x in np.arange(c-w/2+.2,c+w/2-.05,.24):F.bm(x-.012,x+.012,.05,.062,yd,yd+h-w*.42,110,'f')
+                F.bm(c-w/2,c+w/2,.05,.075,yd+.55,yd+.62,110,'f');F.bm(c-w/2,c+w/2,.05,.075,yd+1.5,yd+1.57,110,'f');hit('cellar door')
+            elif z<.82: # wayside shrine under a little roof
+                y=mid;F.extr(am_arch(c,1.5,y,y+1.35).difference(am_arch(c,1.1,y+.15,y+1.35)),0,.18,20);F.extr(am_arch(c,1.1,y+.15,y+1.35),0,.03,109,True);F.bm(c-.85,c+.85,0,.30,y-.12,y+.02,20,'fstb');F.tiles(c-1.05,c+1.05,y+2.45,.55,.26);hit('shrine')
+                for d_ in(-.5,.5):p=F.P(c+d_,.2);GREEN.append([round(float(p[0]),2),round(y+.02,2),round(float(p[1]),2),11])
+            else: # barred openings that air the cellars
+                for i in range(max(1,int(L/2.9))):
+                    x=(i+.5)*L/max(1,int(L/2.9));F.extr(_sb(x-.56,mid-.49,x+.56,mid+.49).difference(_sb(x-.40,mid-.33,x+.40,mid+.33)),0,.18,20);F.bm(x-.40,x+.40,0,.05,mid-.33,mid+.33,110,'f')
+                    for q_ in range(5):F.bm(x-.34+q_*.17-.014,x-.34+q_*.17+.014,.10,.14,mid-.36,mid+.36,21,'fs')
+                hit('barred windows')
     if near and raised>2.6 and dd<45 and rr.random()<.36: # bougainvillea hanging down the terrace wall
         for _ in range(1 if L<8 else 2):
             w=rr.uniform(1.8,min(5.5,L*.6));t0=rr.uniform(0,L-w);h=rr.uniform(.45,.95)*min(raised,6.5)

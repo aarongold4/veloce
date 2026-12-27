@@ -1,0 +1,13 @@
+import {open} from './shot.mjs';import fs from 'fs';import {execSync} from 'child_process';import {MeshoptSimplifier as S} from 'meshoptimizer/simplifier';await S.ready;S.useExperimentalFeatures=true;
+const names=process.argv.slice(2);const {b,p}=await open('http://localhost:5199/spray.html');await p.waitForFunction('window.ready');
+for(const n of names){const u=await p.evaluate(n=>go(n),n);u.forEach((d,i)=>fs.writeFileSync(`/tmp/st/${n}_sp${i}.png`,Buffer.from(d.split(',')[1],'base64')));
+ const W=JSON.parse(fs.readFileSync(`/tmp/st/${n}_w.json`));const R=f=>{const q=fs.readFileSync(f);return q.buffer.slice(q.byteOffset,q.byteOffset+q.length)};
+ for(const k of W.parts){const v=new Float32Array(R(`/tmp/st/${n}_${k}.v`)),ix0=new Uint32Array(R(`/tmp/st/${n}_${k}.i`)),nv=v.length/5,P=new Float32Array(nv*3),U=new Float32Array(nv*2);for(let i=0;i<nv;i++){P.set(v.subarray(i*5,i*5+3),i*3);U.set(v.subarray(i*5+3,i*5+5),i*2)}
+  let ix=ix0;const T=(k==='trunk'?W.trunk:W.limb)*3;if(k==='trunk')[ix]=S.simplifyWithAttributes(ix,P,3,U,2,[.5,.5],null,T,1,[]);
+  else{// limbs: drop the hair-thin ones by component size first, then simplify what is left
+   const par=new Int32Array(nv).map((_,i)=>i),f=a=>{while(par[a]!==a)a=par[a]=par[par[a]];return a};const key=new Map();for(let i=0;i<nv;i++){const q=Math.round(P[i*3]*2e3)+','+Math.round(P[i*3+1]*2e3)+','+Math.round(P[i*3+2]*2e3),h=key.get(q);if(h===undefined)key.set(q,i);else par[f(i)]=f(h)}for(let i=0;i<ix.length;i+=3){par[f(ix[i])]=f(ix[i+1]);par[f(ix[i+1])]=f(ix[i+2])}
+   const A=new Map();for(let i=0;i<ix.length;i+=3){const [a,b,c]=[ix[i]*3,ix[i+1]*3,ix[i+2]*3],u=[0,1,2].map(j=>P[b+j]-P[a+j]),w=[0,1,2].map(j=>P[c+j]-P[a+j]),r=f(ix[i]);A.set(r,(A.get(r)||0)+Math.hypot(u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0])/2)}
+   const ord=[...A.entries()].sort((a,b)=>b[1]-a[1]),tot=ord.reduce((s,a)=>s+a[1],0);let acc=0;const ok=new Set();for(const [r,a] of ord){ok.add(r);acc+=a;if(acc>tot*.72)break}const kk=[];for(let i=0;i<ix.length;i+=3)if(ok.has(f(ix[i])))kk.push(ix[i],ix[i+1],ix[i+2]);ix=Uint32Array.from(kk);const n0=ix.length/3;
+   const mp=new Map(),q=new Uint32Array(ix.length);for(let i=0;i<ix.length;i++){const a=ix[i],h=Math.round(P[a*3]*2e3)+','+Math.round(P[a*3+1]*2e3)+','+Math.round(P[a*3+2]*2e3);let g=mp.get(h);if(g===undefined)mp.set(h,g=a);q[i]=g}[ix]=S.simplify(q,P,3,T,1,['Prune']);console.log(n,'limbs',ord.length,'kept',ok.size,n0,'->',ix.length/3)}
+  fs.writeFileSync(`/tmp/st/${n}_${k}.s`,Buffer.from(ix.buffer,ix.byteOffset,ix.byteLength))}}
+await b.close();execSync('cd data && python3 scan_pack.py '+names.join(' '),{stdio:'inherit'});

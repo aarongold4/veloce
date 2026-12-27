@@ -102,7 +102,7 @@ def box(o,t,m,W,D,y0,y1,sty,seed,frontmods=None):
         for i in range(4):
             a,b,c,e=K[i],K[(i+1)%4],I[(i+1)%4],I[i];A,B,C_,D_=[(k[0],y1,k[1]) for k in(a,b,c,e)];tri(A,B,C_,(0,1,0),(0,0),(0,0),(0,0),255,seed);tri(A,C_,D_,(0,1,0),(0,0),(0,0),(0,0),255,seed)
             nr=nrm[i];A,B,C_,D_=(e[0],rt,e[1]),(c[0],rt,c[1]),(c[0],y1,c[1]),(e[0],y1,e[1]);nv=(-nr[0],0,-nr[1]);tri(A,B,C_,nv,(0,9),(0,9),(0,9),SIDE,seed);tri(A,C_,D_,nv,(0,9),(0,9),(0,9),SIDE,seed)
-inf=[]
+inf=[];SW=[]
 for side in(-1,1):
     rng.seed(99+side);i=0
     while i<n:
@@ -121,6 +121,7 @@ for side in(-1,1):
         fl=rng.choice([2,3,4,4,5,5,6,6,7,8,9,10,11]);fl=min(fl,int(W*1.5));y1=G0+fl*FL+rng.uniform(.9,1.6);sty=rng.choice([100,100,101,102,103,104,104,105]);seed=rng.randrange(251);bal=rng.choice([21,22]) if sty in(100,105) and rng.random()<.38 else 0
         box(o,t,m,W,Dp,-.2,y1,[sty,SIDE,SIDE if rng.random()<.5 else sty,SIDE],seed);cv2.fillConvexPoly(occ,np.round((np.array([o,o+t*W,o+t*W+m*Dp,o+m*Dp])-[ox,oy])/RS*16).astype(np.int32),1,shift=4);inf.append((o,t,m,W,Dp,y1))
         nb=max(1,int(round(W/(3.1 if sty in(100,105,102) else 3.4))));modules(o,t,W,nb,-m,math.atan2(-m[0],-m[1]),y1,seed,sty,True,f,bal);FR.append((o,t,-m,W,nb,y1,sty,seed,f,bal,True))
+        for (a,tt,no) in((o+t*W,m,t),(o,m,-t)):SW.append((a,tt,no,Dp,y1,seed,f))
         for (a,tt,no) in((o+t*W,m,t),(o,m,-t)):modules(a,tt,Dp,0,no,math.atan2(no[0],no[1]),y1,seed,SIDE,False,f,0)
         if fl>3:
             w2,d2=min(W*.55,4.2),3.4;box(o+t*(W-w2-.5)+m*(Dp-d2-1),t,m,w2,d2,y1-.9,y1+2.3,[SIDE]*4,seed);c_=o+t*W*.35+m*Dp*.3;MOD.append((c_[0],y1-.9,c_[1],math.atan2(-m[0],-m[1]),rng.choice([25,30,26 if W>6 else 30]),seed));c_=o+t*W*.22+m*Dp*.66;MOD.append((c_[0],y1-.9,c_[1],math.atan2(-m[0],-m[1])+1.57,rng.choice([25,30]),seed))
@@ -291,6 +292,59 @@ for fi,(a,tx,o,W,nb,y1,sty,sd,md,bal,front) in enumerate(FR):
     if front and W>=5.5 and 9<y1<34 and md<HW+20 and r.random()<.75:
         w=min(W*.95,r.uniform(6.5,10));q=X(W/2,-w*.36-.3);tq=tan[T.query(c)[1]];fd=np.array(o)*.62-tq*.78;fd/=np.linalg.norm(fd) # turned to meet the traffic
         if om(*q) and all(math.dist((q[0],q[1]),(v[0],v[2]))>48 for v in board):board.append([round(q[0],2),round(y1+.1,2),round(q[1],2),round(math.atan2(fd[0],fd[1]),3),round(w,2),(len(board)*3+r.randrange(2))%8])
+# party walls that show from the road: the ducts, pipes, racks, stairs and big wall signs a real one collects
+def seen(p,no):
+    d=np.hypot(R[:,0]-p[0],R[:,1]-p[1]);k_=np.where(d<70)[0];return len(k_)>0 and bool((((R[k_]-p)@np.array(no))/d[k_]>.22).any())
+sw_=0
+for wi,(a,tx,o,W,y1,sd,md) in enumerate(SW+[(f_[0],f_[1],f_[2],f_[3],f_[5],f_[7],f_[8]) for f_ in FR if f_[6]==SIDE]):
+    r=random.Random(wi*77+13);tx=np.array(tx,float);o=np.array(o,float);a=np.array(a,float);X=lambda u,e:(a[0]+tx[0]*u+o[0]*e,a[1]+tx[1]*u+o[1]*e);nf=int((y1-G0-.4)/FL)
+    if md>44 or y1<7:continue
+    fr=[u for u in np.arange(.5,W-.4,.5) if om(*X(u,1.25))==0 and om(*X(u,.5))==0 and T.query(X(u,.8))[0]>HW+1.5]
+    if len(fr)<3 or not seen(np.array(X(np.mean(fr),0)),o):continue
+    u0,u1=min(fr)-.3,min(W-.1,max(fr)+.3)
+    if (u1-u0)/.5>len(fr)+3:u1=u0+.5*len(fr)
+    w=u1-u0
+    if w<1.6:continue
+    sw_+=1;base_=.0
+    if r.random()<.55 and w>4: # the frame of the building showing through
+        m_=max(1,int(round(w/4.6)))
+        for i in range(m_+1):u=min(u1-.26,max(u0+.26,u0+i*w/m_));rb(a,tx,o,u-.24,u+.24,0,.13,base_,y1-.1,107,sd,0)
+        for f in range(1,nf+1):rb(a,tx,o,u0,u1,0,.10,G0+f*FL-.22,G0+f*FL+.12,107,sd)
+    rb(a,tx,o,u0,u1,-.04,.10,y1-.16,y1+.06,107,sd)
+    slot=[u0+(i+.5)*w/max(1,int(w/2.2)) for i in range(max(1,int(w/2.2)))];r.shuffle(slot);todo=['sign','duct','racks','pipes','glass','pipes','racks','stair','sign'];
+    if r.random()<.4:todo[0],todo[1]=todo[1],todo[0]
+    for u in slot:
+        if not todo:break
+        q=todo.pop(0)
+        if q=='sign':
+            sc=min(2.5,r.uniform(1.35,2.4),(y1-G0-1)/3.4)
+            if sc<.9 or sc*.95>w*.8:continue
+            u=min(u1-sc*.5-.1,max(u0+sc*.5+.1,u));y=min(y1-1.7*sc-.3,G0+1.0+1.55*sc+r.uniform(0,max(0,y1-G0-3.6*sc)));p=X(u,.16+.12*sc);sg2.append([round(p[0],2),round(y,2),round(p[1],2),round(math.atan2(o[0],o[1]),3),r.randrange(16),round(sc,2),0])
+            for d_ in(-1,1):rb(a,tx,o,u-.3*sc,u+.3*sc,0,.18,y+d_*1.1*sc-.04,y+d_*1.1*sc+.04,110,sd,0)
+        elif q=='duct':
+            s_=r.uniform(.24,.38);yb=r.choice([2.7,3.4,4.6]);rb(a,tx,o,u-s_,u+s_,.10,.10+s_*1.5,yb,y1+1.1,111,sd);rb(a,tx,o,u-s_*1.5,u+s_*1.5,0,.12+s_*1.7,yb-.35,yb+.15,111,sd);y=yb+2
+            while y<y1:rb(a,tx,o,u-s_-.035,u+s_+.035,.05,.135+s_*1.5,y-.035,y+.035,110,sd);y+=2.1
+        elif q=='racks':
+            for f in range(1,nf):
+                if r.random()<.8:
+                    y=G0+f*FL+.5;rb(a,tx,o,u-.42,u+.42,.10,.44,y,y+.62,111,sd);rb(a,tx,o,u-.46,u+.46,0,.46,y-.07,y-.02,110,sd);rb(a,tx,o,u-.30,u+.12,.44,.452,y+.10,y+.52,110,sd,0)
+            rb(a,tx,o,u+.56,u+.64,0,.09,2.4,G0+(nf-1)*FL+1.1,111,sd,0)
+        elif q=='pipes':
+            for d_ in((-.22,.10),(.06,.07),(.30,.055)):
+                if r.random()<.8:
+                    rb(a,tx,o,u+d_[0]-d_[1],u+d_[0]+d_[1],.05,.05+d_[1]*2,.1,y1-r.choice([.3,.3,3.4]),107 if d_[1]>.08 else 111,sd,1);y=1.8
+                    while y<y1-1:rb(a,tx,o,u+d_[0]-d_[1]-.03,u+d_[0]+d_[1]+.03,0,.07+d_[1]*2,y,y+.05,110,sd,0);y+=2.6
+        elif q=='glass' and nf>=3:
+            rb(a,tx,o,u-.80,u+.80,0,.10,G0+.5,y1-.7,107,sd);rb(a,tx,o,u-.66,u+.66,.10,.13,G0+.65,y1-.85,108,sd,0)
+            for f in range(1,nf+1):
+                y=G0+f*FL-.4
+                if y<y1-1:rb(a,tx,o,u-.72,u+.72,.10,.19,y-.06,y+.06,107,sd,0);rb(a,tx,o,u-.5,u+.5,.13,.15,y-.20,y-.13,109,(sd//4)*4+1,0)
+        elif q=='stair' and w>6 and nf<=11 and all(om(*X(u+k_,1.8))==0 for k_ in(-1.4,0,1.4)) and T.query(X(u,1.9))[0]>HW+1.6:
+            u=min(u1-1.6,max(u0+1.6,u));p=X(u,.12)
+            for f in range(-1,nf):MOD.append((p[0],G0+f*FL,p[1],math.atan2(o[0],o[1]),23,sd))
+            cnt['side stair']=cnt.get('side stair',0)+1
+    if r.random()<.7:u=r.uniform(u0+.4,u1-.4);rb(a,tx,o,u-.16,u+.16,.02,.22,3.0,3.2,109,(sd//4)*4+1,2)
+cnt['side walls']=sw_
 # signs give way to deep balconies and stairs
 def clear(v):
     for a,tx,o,W,y0,y1,D in deep:
