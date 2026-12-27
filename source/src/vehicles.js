@@ -28,7 +28,7 @@ function build(k){const P=[],N=0,M=[],I=[];const put=(x,y,z,m)=>{P.push(x,y,z);M
   // crowned roof panel
   let p=b+V*Q;for(let r=1;r<=4;r++){const f=1-r/4,o=P.length/3,zc=(k.r0+k.r1)/2;for(let i=0;i<Q;i++){const j=(b+V*Q+i)*3;put(P[j]*f,P[j+1]+.028*(1-f*f),mx(zc,P[j+2],f),1)}for(let i=0;i<Q;i++){const c=(i+1)%Q;I.push(p+i,o+i,p+c,p+c,o+i,o+c)}p=o}}
  // --- mirrors
- for(const s of [-1,1]){const g=new T.SphereGeometry(1,12,8);g.scale(.105,.072,.075);g.translate(s*(k.W+.045),k.bl+.075,k.c-.42);const o=P.length/3,a=g.attributes.position;for(let i=0;i<a.count;i++)put(a.getX(i),a.getY(i),a.getZ(i),2);for(const i of g.index.array)I.push(o+i)}
+ for(const s of [-1,1]){const g=new T.SphereGeometry(1,16,12);{const a=g.attributes.position,e=x=>Math.sign(x)*Math.pow(Math.abs(x),.55);for(let i=0;i<a.count;i++){let x=e(a.getX(i)),y=e(a.getY(i)),z=a.getZ(i);z=z<0?-Math.pow(-z,.35)*.42:z;const n=1-.22*Math.max(0,z);a.setXYZ(i,x*.112*n*(x*s<0?1.:.92),y*.071*n+(x*s<0?-.012:0),z*.085)}}g.translate(s*(k.W+.055),k.bl+.085,k.c-.44);{const st=new T.BoxGeometry(.16,.03,.06),b=P.length/3,p=st.attributes.position;st.translate(s*(k.W-.035),k.bl+.022,k.c-.425);for(let i=0;i<p.count;i++)put(p.getX(i),p.getY(i),p.getZ(i),4);for(const i of st.index.array)I.push(b+i)}const o=P.length/3,a=g.attributes.position;for(let i=0;i<a.count;i++)put(a.getX(i),a.getY(i),a.getZ(i),2);for(const i of g.index.array)I.push(o+i)}
  // --- wheels: tyre with a rounded shoulder, dished rim
  {const zw=[zF-k.fo,zF-k.fo-k.wb];for(const z of zw)for(const s of [-1,1]){const pr=[[.0,-.02],[.60,-.045],[.69,.0],[.72,.012],[.92,.016],[.985,-.008],[1,-.045],[1,-.17],[.95,-.21]],A=28,o=P.length/3;for(const [r,d] of pr)for(let i=0;i<=A;i++){const a=i/A*Math.PI*2;put(s*(k.W-.045+d),k.r+Math.cos(a)*r*k.r,z+Math.sin(a)*r*k.r,3)}for(let j=0;j<pr.length-1;j++)for(let i=0;i<A;i++){const a=o+j*(A+1)+i,c=a+A+1;s>0?I.push(a,a+1,c,a+1,c+1,c):I.push(a,c,a+1,a+1,c,c+1)}}}
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('pm',new T.Float32BufferAttribute(M,1));g.setIndex(I);g.computeVertexNormals();
@@ -36,9 +36,19 @@ function build(k){const P=[],N=0,M=[],I=[];const put=(x,y,z,m)=>{P.push(x,y,z);M
  {const n=g.attributes.normal,p=g.attributes.position;for(let i=0;i<p.count;i++)if(M[i]===0&&Math.abs(p.getX(i))<1e-4){const v=new T.Vector3(0,n.getY(i),n.getZ(i)).normalize();n.setXYZ(i,v.x,v.y,v.z)}}
  addLow(g,.22,.03);g.computeBoundingSphere();return g}
 const cache={};export const vehicle=id=>cache[id]??=build(KIND[id]);
-export function vehicleMat(id,night){const k=KIND[id],f=x=>(+x).toFixed(3),zF=k.L/2,w0=zF-k.fo,w1=w0-k.wb;
- return patch(new T.MeshStandardMaterial({roughness:.3,metalness:0,side:T.DoubleSide,envMapIntensity:1.15}),{key:'veh'+id+(night?1:0),vpars:'attribute float pm;varying vec3 vP,vNo,vVL;flat varying float vM,vD;',vert:'vP=position;vVL=transpose(mat3(instanceMatrix))*((instanceMatrix*vec4(position,1.)).xyz-cameraPosition);vNo=normal;vM=pm;vD=fract(instanceMatrix[3].x*.731+instanceMatrix[3].z*.417);',
- fpars:'float glsF;varying vec3 vVL;varying vec3 vP,vNo;flat varying float vM,vD;float rr,me;vec3 em;float bxf(vec2 p,vec2 c,vec2 h,float r){vec2 d=abs(p-c)-h+r;return length(max(d,0.))+min(max(d.x,d.y),0.)-r;}',
+let ptx={};
+// registration plates the way each city issues them, sixteen numbers to a sheet
+function plates(c,kei){const key=c+(kei?1:0);if(ptx[key])return ptx[key];const cv=document.createElement('canvas');cv.width=1024;cv.height=1024;const x=cv.getContext('2d');let q=c.length*977+(kei?5:1);const R=()=>(q=(q*16807)%2147483647)/2147483647,D=n=>Array.from({length:n},()=>Math.floor(R()*10)).join(''),A=n=>Array.from({length:n},()=>'ABCDEFGHJKLMNPRSTUVWXYZ'[Math.floor(R()*23)]).join('');
+ for(let i=0;i<16;i++){const X=(i%4)*256,Y=(i>>2)*256;x.save();x.translate(X,Y);x.textAlign='center';x.textBaseline='middle';
+  if(c==='lax'){const g=x.createLinearGradient(0,0,0,256);g.addColorStop(0,'#dfe6ee');g.addColorStop(1,'#f4f3ee');x.fillStyle=i===7?'#14171c':g;x.fillRect(0,0,256,256);x.fillStyle=i===7?'#e4b429':'#b3192b';x.font='italic 700 44px Georgia,serif';x.fillText('California',128,40);x.fillStyle=i===7?'#e4b429':'#1d2c6b';x.font='700 100px "Barlow Condensed",Arial Narrow,sans-serif';{const t='789'[Math.floor(R()*3)]+A(3)+D(3),w=x.measureText(t).width;x.save();x.translate(128,152);x.scale(232/w,1.55);x.fillText(t,0,0);x.restore()}x.fillStyle='#d6872a';x.fillRect(214,14,30,34);x.fillStyle='#2d6e3e';x.fillRect(12,14,30,34)}
+  else if(c==='tlv'){x.fillStyle='#e6b414';x.fillRect(0,0,256,256);x.fillStyle='#123a8c';x.fillRect(0,0,30,256);x.fillStyle='#fff';x.font='700 26px Arial';x.fillText('IL',15,214);x.fillStyle='#fff';x.fillRect(4,34,22,46);x.fillStyle='#123a8c';x.fillRect(4,42,22,6);x.fillRect(4,66,22,6);x.fillStyle='#111';x.font='700 78px "Barlow Condensed",Arial Narrow,sans-serif';{const t=R()<.5?D(3)+'·'+D(2)+'·'+D(3):D(2)+'·'+D(3)+'·'+D(2),w=x.measureText(t).width;x.save();x.translate(143,134);x.scale(206/w,2.6);x.fillText(t,0,0);x.restore()}}
+  else{x.fillStyle=kei?'#e2b91c':'#eceee9';x.fillRect(0,0,256,256);x.fillStyle=kei?'#15171a':'#0f4a2c';x.font='700 54px "Noto Sans JP","Hiragino Sans","Yu Gothic",sans-serif';x.fillText(['品川','練馬','足立','世田谷','渋谷','杉並'][i%6]+' '+(kei?'58':'3')+D(kei?1:2),128,48);x.font='700 46px "Noto Sans JP","Hiragino Sans",sans-serif';x.fillText('さすせそたちつてとなにぬねのはひ'[i],30,160);x.font='700 124px "Barlow Condensed",Arial Narrow,sans-serif';{const t=D(2)+'-'+D(2),w=x.measureText(t).width;x.save();x.translate(150,168);x.scale(186/w,1.12);x.fillText(t,0,0);x.restore()}}
+  x.strokeStyle='rgba(0,0,0,.35)';x.lineWidth=5;x.strokeRect(4,4,248,248);x.restore()}
+ const t=new T.CanvasTexture(cv);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;return ptx[key]=t}
+export function vehicleMat(id,night,city='lax'){const k=KIND[id],f=x=>(+x).toFixed(3),zF=k.L/2,w0=zF-k.fo,w1=w0-k.wb,ph=city==='tlv'?'vec2(.260,.057)':city==='lax'?'vec2(.155,.078)':'vec2(.165,.082)';
+ const plate=(cy,sg)=>`{vec2 pq=vec2(vP.x*${sg},y-(${cy}));vec2 pz=${ph};if(bxf(pq,vec2(0.),pz+.012,.012)<0.){c=vec3(.05);rr=.5;if(bxf(pq,vec2(0.),pz,.008)<0.){float pn=floor(vD*15.99);vec2 pu=clamp(pq/pz*.5+.5,.01,.99);vec2 px=vec2(1.,1.)/1.;c=textureGrad(pl,vec2((mod(pn,4.)+pu.x)*.25,1.-(floor(pn/4.)+1.-pu.y)*.25),vec2(dFdx(pq.x),dFdx(pq.y))/pz*.125,vec2(dFdy(pq.x),dFdy(pq.y))/pz*.125).rgb*.82;rr=.42;}}}`;
+ return patch(new T.MeshStandardMaterial({roughness:.3,metalness:0,side:T.DoubleSide,envMapIntensity:1.15}),{key:'veh'+id+(night?1:0)+city,uniforms:{pl:{value:plates(city,city==='tyo'&&id==='kei')}},vpars:'attribute float pm;varying vec3 vP,vNo,vVL;flat varying float vM,vD;',vert:'vP=position;vVL=transpose(mat3(instanceMatrix))*((instanceMatrix*vec4(position,1.)).xyz-cameraPosition);vNo=normal;vM=pm;vD=fract(instanceMatrix[3].x*.731+instanceMatrix[3].z*.417);',
+ fpars:'uniform sampler2D pl;float glsF;varying vec3 vVL;varying vec3 vP,vNo;flat varying float vM,vD;float rr,me;vec3 em;float bxf(vec2 p,vec2 c,vec2 h,float r){vec2 d=abs(p-c)-h+r;return length(max(d,0.))+min(max(d.x,d.y),0.)-r;}',
  color:`vec3 pc=diffuseColor.rgb,c=pc;rr=.26;me=.0;em=vec3(0.);glsF=0.;float ax=abs(vP.x),y=vP.y,z=vP.z,aa=max(length(fwidth(vP)),.0015);vec3 n=normalize(vNo);bool in_=!gl_FrontFacing;int M=int(vM+.5);
   vec3 dk=vec3(.018,.019,.021),gl=vec3(.012,.015,.018);
   if(M==0){float dw=min(length(vec2(y-${f(k.r)},z-(${f(w0)}))),length(vec2(y-${f(k.r)},z-(${f(w1)}))));float R=${f(k.r*1.17)};
@@ -54,18 +64,27 @@ export function vehicleMat(id,night){const k=KIND[id],f=x=>(+x).toFixed(3),zF=k.
      // nose
      if(z>${f(zF-.62)}){vec2 q=vec2(ax,y);float t0=${f(k.hn)},fr=step(.35,n.z);
       float hl=bxf(vec2(ax,y+.10*(ax-${f(k.W*.75)})*-1.),vec2(${f(k.W*.80)},t0-${k.H>1.6?'.175':'.135'}),vec2(${f(k.W*.19)},${k.H>1.6?'.064':'.046'}),.028);
-      if(hl<0.&&y<t0){float cell=smoothstep(.055,.03,length(vec2(mod(ax+.01,.13)-.065,y-(t0-${k.H>1.6?'.175':'.135'}))));c=mix(vec3(.045,.048,.052),vec3(.42,.44,.47),cell);c*=1.-.6*smoothstep(-.012,.0,hl);rr=.08;}
+      if(hl<0.&&y<t0){float hy=y-(t0-${k.H>1.6?'.175':'.135'})+(ax-${f(k.W*.75)})*-.10;vec2 l1=vec2(ax-${f(k.W*.85)},hy),l2=vec2(ax-${f(k.W*.71)},hy);float d1=length(l1),d2=length(l2),R0=${k.H>1.6?'.050':'.037'};c=mix(vec3(.030,.032,.036),vec3(.16,.165,.175),.5+.5*sin(ax*90.+hy*40.));/* reflector bowl, then two projector eyes with a bright ring */
+       for(int e=0;e<2;e++){float dd=e==0?d1:d2;vec2 lv=e==0?l1:l2;if(dd<R0*1.18)c=vec3(.40,.41,.43);if(dd<R0){float g3=smoothstep(R0,.0,dd);c=mix(vec3(.02,.025,.035),vec3(.10,.13,.18),g3);c+=vec3(.75)*smoothstep(R0*.32,R0*.10,length(lv-vec2(.35,.40)*R0));c+=vec3(.20,.22,.26)*smoothstep(R0*.5,R0*.2,length(lv+vec2(.35,.45)*R0));}}
+       if(vD>.4&&hl>-.017&&hl<-.006&&hy<.01)c=vec3(.78,.80,.84);if(ax>${f(k.W*.955)})c=mix(c,vec3(.42,.19,.02),.75);c*=1.-.7*smoothstep(-.006,.0,hl);rr=.06;}
       else if(hl<.008&&y<t0)c=vec3(.01);
       else if(fr>.5){float gr=bxf(q,vec2(0.,t0-.165),vec2(${f(k.W*(k.bed?.60:.52))},${k.bed?'.15':k.H>1.6?'.10':'.055'}),.03);if(gr<0.){c=dk*(.6+1.6*step(.55,fract(y*${k.bed?'14.':'28.'})));rr=.45;if(gr>-.016){c=vec3(.42);rr=.2;me=.8;}if(length(q-vec2(0.,t0-.165))<.052){c=vec3(.55);me=.8;rr=.2;}}
        float lo=bxf(q,vec2(0.,${f(k.g+.215)}),vec2(${f(k.W*.62)},.062),.03);if(lo<0.){c=dk*(.5+step(.5,fract(ax*22.))*step(.5,fract(y*22.)));rr=.8;}
        if(bxf(q,vec2(${f(k.W*.80)},${f(k.g+.22)}),vec2(.07,.045),.03)<0.){c=vec3(.10);rr=.2;}
-       if(bxf(q,vec2(0.,${f((k.g+.215+k.hn-.165)/2+.02)}),vec2(.26,.057),.008)<0.){c=vec3(.62,.62,.58)*(1.-.75*step(.42,fract(ax*13.))*step(abs(q.y-${f((k.g+.215+k.hn-.165)/2+.02)}),.03)*step(ax,.21));rr=.5;}}}
+       ${plate(f((k.g+.215+k.hn-.165)/2+.02),'1.')}}}
      // tail
      if(z<${f(-zF+.50)}){vec2 q=vec2(ax,y);float t0=${f(k.dk)},fr=step(.35,-n.z);
       float tl=${k.H>1.6?`bxf(q,vec2(${f(k.W*.90)},t0-.23),vec2(.085,.19),.03)`:`bxf(q,vec2(${f(k.W*.80)},t0-.17),vec2(${f(k.W*.24)},.068),.03)`};
-      if(tl<0.){c=mix(vec3(.30,.012,.010),vec3(.52,.05,.03),step(.5,fract(y*24.)));if(tl>-.012)c=vec3(.05,.004,.004);if(abs(y-(t0-${k.H>1.6?'.30':'.17'}))<.018)c=vec3(.55,.52,.48);rr=.10;${night?'':''}}
-      else if(fr>.5){if(bxf(q,vec2(0.,${f(k.dk-(k.H>1.6?.36:.27))}),vec2(.26,.057),.008)<0.){c=vec3(.62,.62,.58)*(1.-.75*step(.42,fract(ax*13.))*step(ax,.21)*step(abs(y-${f(k.dk-(k.H>1.6?.36:.27))}),.03));rr=.5;}
-       else if(y<${f(k.g+.24)}){c=dk;rr=.65;}float b=smoothstep(.006+aa,.003,abs(y-${f(k.g+.36)}));c=mix(c,vec3(.006),b*.8);if(length(q-vec2(0.,t0-.10))<.045){c=vec3(.5);me=.8;rr=.2;}}}
+      if(tl<0.){vec2 tq=vec2(ax-${k.H>1.6?f(k.W*.90):f(k.W*.80)},y-(t0-${k.H>1.6?'.23':'.17'}));vec2 th=${k.H>1.6?'vec2(.085,.19)':`vec2(${f(k.W*.24)},.068)`};vec2 tu=tq/th;float ra=${k.H>1.6?'tu.y':'(1.-2.*step(0.,tu.x))*abs(tu.x)*-1.'};
+       vec3 deep=vec3(.085,.004,.004),lens=vec3(.40,.014,.010);float pr=.5+.5*sin(tq.x*420.)*sin(tq.y*420.);c=mix(deep,lens,.45+.35*pr);/* moulded red lens over a dark box */
+       ${k.H>1.6?`if(tu.y<-.18&&tu.y>-.50){c=vec3(.42,.42,.43)*(.6+.5*pr);}else if(tu.y<=-.50){c=vec3(.50,.20,.02)*(.55+.55*pr);}
+       else if(vD<.5){float bz=abs(fract((tu.y+.18)*3.2)-.5);c=mix(c,vec3(.74,.05,.035),smoothstep(.20,.10,bz));}else{float rg=abs(length(tq-vec2(0.,.085))-.048);c=mix(c,vec3(.78,.06,.04),smoothstep(.012,.005,rg));}
+       if(abs(tu.y+.18)<.02||abs(tu.y+.50)<.02)c=vec3(.012);`
+       :`if(tu.x<-.52){c=vec3(.44,.44,.45)*(.6+.5*pr);}else if(tu.x>.62){c=vec3(.50,.20,.02)*(.55+.55*pr);}
+       else if(vD<.5){float bz=min(abs(tu.y-.42),abs(tu.y+.36));c=mix(c,vec3(.78,.055,.04),smoothstep(.20,.11,bz));}else{float rg=min(abs(length(tq+vec2(.045,0.))-.036),abs(length(tq-vec2(.055,0.))-.036));c=mix(c,vec3(.80,.06,.04),smoothstep(.011,.005,rg));}
+       if(abs(tu.x+.52)<.018||abs(tu.x-.62)<.018)c=vec3(.012);`}
+       c+=vec3(.16,.13,.13)*smoothstep(.72,.88,tu.y)*smoothstep(1.,.92,tu.y);c*=.62+.38*smoothstep(-.002,-.018,tl);if(tl>-.007)c=vec3(.012,.008,.008);rr=.07;}
+      else if(fr>.5){if(y<${f(k.g+.24)}){c=dk;rr=.65;}${plate(f(k.dk-(k.H>1.6?.36:.27)),'-1.')}float b=smoothstep(.006+aa,.003,abs(y-${f(k.g+.36)}));c=mix(c,vec3(.006),b*.8);if(length(q-vec2(0.,t0-.10))<.045){c=vec3(.5);me=.8;rr=.2;}}}
      // bonnet and boot shuts
      if(n.y>.5&&z>${f(k.c)}){float b=smoothstep(.006+aa,.003,abs(ax-${f(k.W-.20)}+.03*(z-${f(k.c)})));c=mix(c,vec3(.006),b*.8*step(z,${f(zF-.20)}));}
     }}}
@@ -97,7 +116,7 @@ export function vehicleMat(id,night){const k=KIND[id],f=x=>(+x).toFixed(3),zF=k.
      vec3 rf=reflect(rd,n);float az=atan(rf.x,rf.z),hz=.10+.20*vnoise(vec2(az*5.+vD*40.+vW.x*.02,3.))+.10*vnoise(vec2(az*17.+vD*9.,7.));float el=rf.y;vec3 sk=${night?'vec3(.035,.038,.055)':'mix(uFogA*1.15,uFogB*1.0+vec3(.05,.08,.14),smoothstep(.05,.7,el))'};vec2 wq=vec2(az*20.,el*26.),wf=abs(fract(wq)-.5);float wa=max(fwidth(wq.x),fwidth(wq.y)),wdw=step(.62,hash2(floor(wq)+floor(vD*31.)))*(1.-smoothstep(.27,.27+min(.5,wa),max(wf.x,wf.y)));wdw=mix(wdw,.12,smoothstep(.35,1.,wa));vec3 bd=${night?'mix(vec3(.010),mix(vec3(.62,.44,.24),vec3(.40,.48,.58),step(.6,hash2(floor(wq)*1.7))),wdw*step(.02,el))':'mix(vec3(.10,.095,.085),vec3(.17,.16,.145),wdw)'};vec3 rfc=el<0.?vec3(${night?'.012':'.055'}):mix(bd,sk,smoothstep(hz-.02,hz+.02,el));
      float nv=clamp(-dot(rd,n),0.,1.),F=.045+.955*pow(1.-nv,5.);c=vec3(.004);em=ic*tn*(1.-F)+rfc*(F*1.25+.075);glsF=1.;${night?'':'em*=1.;'}rr=.05;}}
    if(y>${f(k.H-.085)}&&g<.5&&vD>.72&&!in_){float rl=abs(ax-${f(k.W-.33)});if(rl<.018){c=vec3(.03);rr=.4;}}}
-  else if(M==2){c=y<${f(k.bl+.05)}?dk:pc;if(n.z<-.7){c=vec3(.25);rr=.03;me=1.;}}
+  else if(M==4){c=dk;rr=.6;}else if(M==2){c=y<${f(k.bl+.052)}?dk:pc;if(n.z<-.80){vec2 mq=vec2(ax-${f(k.W+.055)},y-${f(k.bl+.082)});float md=bxf(mq,vec2(0.),vec2(.092,.052),.03);if(md<0.){float my=smoothstep(-.02,.012,mq.y+.10*(vD-.5));c=vec3(.004);em=${night?'mix(vec3(.006),vec3(.035,.038,.05),my)':'mix(vec3(.075,.072,.068),uFogA*1.05+vec3(.05),my)'};rr=.05;glsF=1.;}else{c=dk;rr=.4;}}}
   else{float zc=abs(z-(${f(w0)}))<abs(z-(${f(w1)}))?${f(w0)}:${f(w1)};vec2 p=vec2(z-(zc),y-${f(k.r)})/${f(k.r)};float d=length(p),a=atan(p.y,p.x);
    if(d>.70){c=vec3(.017)*(1.+.5*step(.5,fract(a*18.))*step(.97,d));rr=.85;}else{float ns=vD<.35?5.:vD<.7?10.:7.;float sp=abs(fract(a/6.2831853*ns)-.5)*2.;float on=step(mix(.62,.40,d/.7),sp);on=max(on,step(d,.17));on=max(on,step(.62,d));vec3 rm=vD>.85?vec3(.03):vec3(.44,.45,.46);c=mix(vec3(.010),rm*(.75+.35*sp),on);if(d<.07)c=vec3(.08);rr=mix(.8,.28,on);me=on*(vD>.85?.2:.75);if(length(vec2(d-.115,fract(a/6.2831853*5.)-.5)*vec2(1.,.4))<.022)c=vec3(.05);}
    if(abs(n.x)<.3&&d<.93)c=vec3(.01);}
