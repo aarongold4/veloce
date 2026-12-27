@@ -38,6 +38,10 @@ for k in sys.argv[1:]:
             j=T.query([f[0],f[2]])[1];to=R[j]-[f[0],f[2]];to/=np.linalg.norm(to)+1e-6
             if to@[math.sin(f[3]),math.cos(f[3])]<.25 or rng.random()>(.30 if k=='ama' else .16):continue
             z,y=Z[u[0]]
+            os_=[]
             for c in range(rng.choice([1,1,2])):
-                o=rng.uniform(-.75,.75) if u[0] in(1,17) else rng.uniform(-1.1,.9);sn,cs=math.sin(f[3]),math.cos(f[3]);L.append([round(float(f[0]+sn*z+cs*o),2),round(float(f[1])+y,2),round(float(f[2]+cs*z-sn*o),2),round(float(f[3])+rng.uniform(-.5,.5),2),rng.choice([0,1,2,4,7,8,9,11,6,3,14,15,19,20,18,21]),round(rng.random()*97,2)])
+                o=rng.uniform(-.75,.75) if u[0] in(1,17) else rng.uniform(-1.1,.9)
+                if any(abs(o-z_)<.66 for z_ in os_):continue
+                os_.append(o)
+                sn,cs=math.sin(f[3]),math.cos(f[3]);L.append([round(float(f[0]+sn*z+cs*o),2),round(float(f[1])+y,2),round(float(f[2]+cs*z-sn*o),2),round(float(f[3])+rng.uniform(-.5,.5),2),rng.choice([0,1,2,4,7,8,9,11,6,3,14,15,19,20,18,21]),round(rng.random()*97,2)])
     C['crowd']=L;json.dump(C,open(f'{k}_city.json','w'));print(k,'street',s0,'balcony',len(L)-s0)
