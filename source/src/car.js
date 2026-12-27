@@ -1,7 +1,7 @@
 // Car loading, the single-draw car material, and wheel assembly.
 import * as T from 'three';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
-import {FINISH,liveryTexture} from './paint.js';import {G as GG,patch,tex} from './gfx.js';import {addLow,useLow,lodReady} from './lod.js';import {cabin} from './cabins.js';import {tail} from './tail.js';
+import {FINISH,liveryTexture} from './paint.js';import {G as GG,patch,tex} from './gfx.js';import {addLow,useLow,lodReady} from './lod.js';import {cabin} from './cabins.js';import {tail} from './tail.js';import {driver} from './driver.js';
 
 export const CARS=[
   {id:'hyper',name:'Hyperconcept',tag:'Mid-engine hypercar',hp:1020,mass:1340,top:372,grip:1.16,drive:'AWD',eng:'v10',idle:1100,red:9000,def:{color:'#0b5cff',finish:'pearl',livery:'none',accent:'#ff5a1f',rim:'#15171a',cal:'#ff5a1f'}},
@@ -123,7 +123,7 @@ export function carMaterial(lod,still){
   return m}
 export function glassMaterial(){
   return new T.MeshPhysicalMaterial({color:0x030405,metalness:0,roughness:.02,transparent:true,opacity:.86,envMapIntensity:1.25,clearcoat:0,ior:1.6,specularIntensity:1})}
-function glassProbe(m,yaw,clear,inn){return patch(m,{key:'g'+(clear?1:0),uniforms:{uIn:inn,uProbe:PROBE.t,uProbeOn:PROBE.on,uYaw:yaw},fpars:'uniform vec4 uIn;uniform samplerCube uProbe;uniform float uProbeOn;uniform vec2 uYaw;',color:'if(uIn.w>.5&&abs(vObj.x)<.84)discard;float lampC=step(vObj.z,-1.72)*step(vObj.y,.92);',out:`if(uProbeOn>.5){vec3 wv=normalize(vW-cameraPosition),wn=inverseTransformDirection(normal,viewMatrix);if(dot(wn,wv)>0.)wn=-wn;vec3 d=reflect(wv,wn);float F=.05+.95*pow(1.-max(0.,-dot(wv,wn)),5.);d=vec3(d.x*uYaw.y-d.z*uYaw.x,d.y,d.x*uYaw.x+d.z*uYaw.y);vec3 rf=textureLod(uProbe,vec3(-d.x,d.yz),.6).rgb;outgoingLight=diffuseColor.rgb*.4+rf*F*1.15+min(totalSpecular,vec3(3.));diffuseColor.a=clamp(mix(${clear?'.26':'.8'},.16,lampC)+F,0.,1.);if(uIn.w>.5){outgoingLight=rf*.85;diffuseColor.a=1.;}}`})}
+function glassProbe(m,yaw,clear,inn){return patch(m,{key:'g'+(clear?1:0),uniforms:{uIn:inn,uProbe:PROBE.t,uProbeOn:PROBE.on,uYaw:yaw},fpars:'uniform vec4 uIn;uniform samplerCube uProbe;uniform float uProbeOn;uniform vec2 uYaw;',color:'if(uIn.w>.5&&abs(vObj.x)<.84)discard;float lampC=step(vObj.z,-1.72)*step(vObj.y,.92);',out:`if(uProbeOn>.5){vec3 wv=normalize(vW-cameraPosition),wn=inverseTransformDirection(normal,viewMatrix);if(dot(wn,wv)>0.)wn=-wn;vec3 d=reflect(wv,wn);float F=.05+.95*pow(1.-max(0.,-dot(wv,wn)),5.);d=vec3(d.x*uYaw.y-d.z*uYaw.x,d.y,d.x*uYaw.x+d.z*uYaw.y);vec3 rf=textureLod(uProbe,vec3(-d.x,d.yz),.6).rgb;outgoingLight=diffuseColor.rgb*.4+rf*F*1.15+min(totalSpecular,vec3(3.));diffuseColor.a=clamp(mix(${clear?'.26':'.64'},.16,lampC)+F,0.,1.);if(uIn.w>.5){outgoingLight=rf*.85;diffuseColor.a=1.;}}`})}
 
 const lin=c=>new T.Color(c);
 export function applySpec(mats,spec,data){
@@ -148,6 +148,7 @@ export async function makeCar(id,spec,lod=0){
   const wg=d.g.wing?mk(d.g.wing,mat):null;if(wg){wg.name='wing';body.add(wg)}
   const wheels=d.wheels.map((w,i)=>{const hub=new T.Group();hub.position.set(w.x,w.y,w.z);const spin=new T.Group();const m=mk(d.g.wheel,wm);if(w.x<0)m.rotation.y=Math.PI;spin.add(m);hub.add(spin);const sr=new T.Mesh(sm.g,smM);sr.renderOrder=2;sr.receiveShadow=true;if(w.x<0)sr.rotation.y=Math.PI;sr.visible=false;hub.add(sr);if(d.g.cal){const c=mk(d.g.cal,mat);if(w.x<0)c.rotation.y=Math.PI;hub.add(c)}g.add(hub);return {hub,spin,sr,r:w.r,front:i<2}});
   {const q=tail(id,[d.g.body,d.g.glass]);if(q)body.add(q)}
+  const dv=driver(id,[d.g.body,d.g.glass],spec);if(dv)body.add(dv);
   if(cab){cab.exterior(false);body.add(cab.group)}
   const roll=(u,dirt)=>{const k=Math.max(0,Math.min(1,(Math.abs(u)-6)/9));wm.userData.u.uBlur.value=k*k*(3-2*k);for(const w of wheels)w.sr.visible=k>.02;mat.userData.u.uDirt.value=wm.userData.u.uDirt.value=dirt};const car={id,cab,roll,wm,group:g,body,wheels,mat,glass,data:d,spec,nd:0,
     // j: closing speed in m/s; (x,z): direction of the blow in car space
@@ -157,7 +158,7 @@ export async function makeCar(id,spec,lod=0){
       const pl=body.getObjectByName('plate');if(pl&&pz*pl.position.z>0&&Math.abs(px)<.7&&Math.abs(z)>.5)pl.visible=false;const L=Math.hypot(V[i].x,V[i].z);if(L>.3){V[i].x*=.3/L;V[i].z*=.3/L}V[i].x=Math.max(-.13,Math.min(.13,V[i].x));},
     // part-way through a repair: every dent is pulled out by the same share
     ease(k){for(const v of dents.uDir.value)v.multiplyScalar(k)},hurt(){return dents.uDir.value.some(v=>v.w>.01)},
-    mend(){car.nd=0;const pl=body.getObjectByName('plate');if(pl)pl.visible=true;for(const v of dents.uDir.value)v.set(0,0,0,0)},view(cb){const sh=!!cb?.shell;for(const o of body.children)if(o!==cb?.group&&o!==cab?.group){if(o===bodyM){o.visible=true;mat.colorWrite=mat.depthWrite=!cb||sh}else if(o===gl)o.visible=!cb||sh;else if(o===wg)o.visible=!!car.spec.wing&&(!cb||sh);else o.visible=!cb}for(const w of wheels)w.hub.visible=!cb;car.inside(sh?cb.eye:null)},inside(e){const u=mat.userData.u.uIn.value;if(e)u.set(e.x,e.y,e.z,1);else u.w=0},setSpec(s){car.spec=s;if(wg)wg.visible=!!s.wing;applySpec([mat,wm],s,d);smM.color.set(s.rim)}};car.setSpec(spec);return car}
+    mend(){car.nd=0;const pl=body.getObjectByName('plate');if(pl)pl.visible=true;for(const v of dents.uDir.value)v.set(0,0,0,0)},view(cb){const sh=!!cb?.shell;for(const o of body.children)if(o!==cb?.group&&o!==cab?.group){if(o===bodyM){o.visible=true;mat.colorWrite=mat.depthWrite=!cb||sh}else if(o===gl)o.visible=!cb||sh;else if(o===wg)o.visible=!!car.spec.wing&&(!cb||sh);else o.visible=!cb}for(const w of wheels)w.hub.visible=!cb;car.inside(sh?cb.eye:null)},inside(e){const u=mat.userData.u.uIn.value;if(e)u.set(e.x,e.y,e.z,1);else u.w=0},setSpec(s){car.spec=s;if(wg)wg.visible=!!s.wing;dv?.userData.dress(s);applySpec([mat,wm],s,d);smM.color.set(s.rim)}};car.setSpec(spec);return car}
 
 // One light mesh for a whole parked car: body, glass and wheels together.
 export async function parkedGeo(id){const d=await loadCarData(id,1);const P=[],N=[],F=[],I=[];const add=(g,m)=>{const L=g.userData.low?.low||[0,g.index.count],ix=g.index.array,A=g.attributes,map=new Map(),v=new T.Vector3(),n=new T.Vector3(),nm=new T.Matrix3().getNormalMatrix(m);for(let i=L[0];i<L[0]+L[1];i++){const k=ix[i];let q=map.get(k);if(q===undefined){q=P.length/3;map.set(k,q);v.fromBufferAttribute(A.position,k).applyMatrix4(m);n.fromBufferAttribute(A.normal,k).applyMatrix3(nm).normalize();P.push(v.x,v.y,v.z);N.push(n.x,n.y,n.z);F.push(A.fin.getX(k),A.fin.getY(k))}I.push(q)}};
