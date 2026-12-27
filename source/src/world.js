@@ -1,6 +1,6 @@
 // Builds a city from baked map data.
 import * as T from 'three';import {DEEP,signRows} from './facade.js';import {HDRLoader} from 'three/addons/loaders/HDRLoader.js';import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
-import {G,GROUND,patch,tex,pbr,arrayTex,img,sky,release} from './gfx.js';import {Track} from './track.js';import {PAL,ROOM,modules,cliffs,LIME,weeds,tokyoStreet} from './detail.js';import {street} from './street.js';import {people} from './people.js';import {promenade,jaffa} from './tlv.js';import {laHills,laStreet,laMarks,meadow} from './la.js';
+import {G,GROUND,patch,tex,pbr,arrayTex,img,sky,release} from './gfx.js';import {Track} from './track.js';import {PAL,ROOM,modules,cliffs,LIME,weeds,tokyoStreet} from './detail.js';import {street} from './street.js';import {people} from './people.js';import {lots,promenade,jaffa} from './tlv.js';import {laHills,laStreet,laMarks,meadow} from './la.js';
 export const CITY={
   tyo:{name:'Tokyo',sub:'Shiba · Toranomon',laps:3,sunAz:2.2,sunEl:.6,sun:[.5,.62,1],sunI:.12,env:.26,fogA:[.078,.066,.064],fogB:[.09,.074,.068],fogD:.0015,fogH:.006,wet:1,night:1,sky:{M:3,gain:[.13,.145,.2],haze:4.2,hz:.97,cap:.06},skyU:.6001,exposure:1.2,bloom:.2},
   tlv:{name:'Tel Aviv',sub:'Promenade · White City',laps:3,sunAz:Math.PI-.22,sunEl:.19,sun:[1,.56,.25],sunI:9.5,env:1.0,fogA:[.44,.43,.45],fogB:[.98,.60,.32],fogD:.00022,fogH:.006,wet:0,night:0,sky:{M:6,gain:[.88,.81,.75],haze:8,hz:.5,disc:9,rich:1},skyU:0.6023,exposure:1.05,bloom:.16,thr:5},
@@ -34,8 +34,8 @@ export async function buildWorld(k,renderer,say=()=>{}){
   // ---- ground
   say('Laying the ground');await ground(W,cj,k,hd,bin,B0);
   say('Paving the road');await road(W,k);
-  say('Fitting windows and balconies');await modules(W,k,kk);if(k==='tyo')tokyoStreet(W,cj);if(k==='ama')await cliffs(W,cj,hd,bin,B0);say('Planting');await plants(W,cj,k);if(k==='ama')await weeds(W);if(k==='ama'||k==='lax')await meadow(W,k);
-  if(k==='lax'){laHills(W,cj);laStreet(W,cj);laMarks(W)}else if(k!=='tyo')await sea(W,cj,k);if(k==='tlv'){await promenade(W);jaffa(W)}
+  say('Fitting windows and balconies');await modules(W,k,kk);if(k==='tyo')tokyoStreet(W,cj);if(k==='ama')await cliffs(W,cj,hd,bin,B0);say('Planting');await plants(W,cj,k);if(k==='ama')await weeds(W);if(k!=='tyo')await meadow(W,k);
+  if(k==='lax'){laHills(W,cj);laStreet(W,cj);laMarks(W)}else if(k!=='tyo')await sea(W,cj,k);if(k==='tlv'){await promenade(W);await lots(W,cj);jaffa(W)}
   furniture(W,k);landmarks(W,k);say('Dressing the streets');await street(W,cj,k);await people(W,cj.crowd||[]);
   return W}
 const wallUV=`vec3 aN=normalize(vWN);bool roof=abs(aN.y)>.6;vec2 tg=normalize(vec2(-aN.z,aN.x)+1e-5);float along=dot(vW.xz,tg);`;
