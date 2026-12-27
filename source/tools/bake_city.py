@@ -240,6 +240,7 @@ if k!='tyo':
         for j_ in TR.query(PG[i_]):
             if j_!=i_ and j_ not in gone and PG[i_].intersection(PG[j_]).area>.35*PG[i_].area:gone.add(i_);break
     print('overlapping footprints removed',len(gone),'of',len(B));keepB=[b for q,b in enumerate(B) if q not in gone]
+    if k=='lax':keepB=[b for b in keepB if b[1].get('name:en',b[1].get('name','')) not in('TCL Chinese Theatre','El Capitan Theatre','El Capitan Entertainment Centre','First National Bank of Hollywood','Capitol Records Building')]
     PG=[b[0].difference(cor).buffer(0) if b[0].intersects(cor) else b[0].buffer(0) for b in keepB];TR=STRtree(PG)
     def blocked(x,y,own):
         p=Point(x,y);return any(j!=own and PG[j].contains(p) for j in TR.query(p))
@@ -261,6 +262,12 @@ if k!='tyo':
     def cover(x,y,own):
         p=Point(x,y);return max([TOP[j] for j in TR.query(p) if j!=own and PG[j].contains(p)],default=-1e9)
     sub_=0
+    if k=='lax': # the boulevard's two set pieces, standing where la.js hangs their signs and crowns
+        def LM(at,lat,vols,kind,fk0,fk1):
+            i_=int(at/2)%n;p_=q[i_];tt_=q[(i_+1)%n]-q[i_-1];tt_=tt_/np.linalg.norm(tt_);sd_=1 if lat>0 else -1;c0_=p_+np.array([-tt_[1],tt_[0]])*lat;fr=np.array([tt_[1]*sd_,-tt_[0]*sd_]);rt_=np.array([fr[1],-fr[0]]);y_=float(ry[i_])-.05
+            sd0=next(v_ for v_ in range(3,250) if v_%5 and fk0<(math.sin(v_*1.93+3.)*43758.5453)%1<fk1)
+            for (x0_,x1_,z0_,z1_,b_,h_) in vols:keepB.append((Polygon([c0_+rt_*x_+fr*z_ for x_,z_ in((x0_,z0_),(x1_,z0_),(x1_,z1_),(x0_,z1_))]),{'building':'yes','_by':y_+b_,'_h':h_,'_la':kind,'_sd':sd0}))
+        LM(5898,-15.5,[(-32,32,-52,0,0,23.1)],'grand',.02,.115);LM(5792,53,[(-18,18,-18,18,0,29.7),(-11,11,-11,11,29.7,16.5),(-7.5,7.5,-7.5,7.5,46.2,9.9)],'bank',.14,.20)
     for own_,(pg,t) in enumerate(keepB):
         c=pg.centroid;d=pg.exterior.distance(line) if not pg.intersects(line) else 0
         if d>(560 if kk=='tlv' else 900):continue
@@ -270,12 +277,13 @@ if k!='tyo':
             if pg.geom_type!='Polygon':pg=max(pg.geoms,key=lambda g:g.area)
             if pg.area<30 or pg.minimum_rotated_rectangle.buffer(-1.8).is_empty:dropped+=1;continue
         pg=pg.simplify(.35);seed=rng.randrange(1,251);area=pg.area
-        h=4. if '_base' in t else levels(own_,keepB[own_][0].area,t,d);r_=random.Random(own_*31+5)
+        h=t['_h'] if '_h' in t else 4. if '_base' in t else levels(own_,keepB[own_][0].area,t,d);r_=random.Random(own_*31+5)
         nm=t.get('name:en',t.get('name',''))
         if k=='tlv' and float(sample(sm,c.x,c.y))>0:continue
         if k=='lax' and nm in('TCL Chinese Theatre','El Capitan Theatre','El Capitan Entertainment Centre','First National Bank of Hollywood','Capitol Records Building'):continue
         if kk=='tlv':fam=1 if h<(21 if k!='lax' else 19) else (3 if h<46 or rng.random()<.35 else rng.choice([4,5,6]))
         else:fam=rng.choice([0,0,2]);
+        if '_la' in t:fam=1
         if t.get('building') in('mosque','church'):fam=7
         var=rng.randrange(3);layer=fam*3+var if fam<4 else 12+fam-4
         h={'Opera Tower':82,'Dan Tel Aviv Hotel':39,'Campanile del Duomo':42,'Duomo di Amalfi':24}.get(nm,h);fam=3 if h>38 and fam==1 else fam
@@ -286,8 +294,9 @@ if k!='tyo':
         th=TH(ex[:,0],ex[:,1]);base=float(th.max() if k=='ama' else th.mean());lo=float(th.min())-1.2
         if k=='ama':base=float(min(th.max()-.8,th.min()+(8.5 if d<120 else 4.2)));h=max(h,4)
         if '_base' in t:base=lo=t['_base']
+        if '_by' in t:base=t['_by'];lo=base-(1.2 if t['_by']<200 and t['_h']>17 else 0)
         top=base+h;step_dn=False
-        if k=='lax' and float(th.max()-th.min())>1.2 and h<40:
+        if k=='lax' and float(th.max()-th.min())>1.2 and h<40 and '_by' not in t:
             if h<18 and t.get('building') in('house','residential','detached','yes','garages','garage','semidetached_house'):top=float(th.max())+(3.4 if (h<9 or own_%3==0) else 6.7)
             nd=max(1,math.ceil((top-float(th.min())-.4)/3.3));base=top-nd*3.3;h=nd*3.3;step_dn=True
         if nm:lm.append((nm,round(c.x),round(c.y),round(h),round(d)))
@@ -342,6 +351,7 @@ if k!='tyo':
         # the beach towers: real balconies, frames, setbacks and rooftops hung on the walls, one design each
         twr=-1;MAIN=None
         is_tw=(k=='tlv' and h>=27 and d<130 or k=='lax' and h>=24 and d<90) and fam>=3 and '_base' not in t
+        if '_la' in t:seed=t['_sd'];shop=t['_h']>17;house=skirt=False
         is_la=k=='lax' and stucco and not house and d<75 and area>90 and '_base' not in t;la_='';rot_=0
         if k=='lax' and seed%5==0:seed+=1
         if is_tw or is_la:
@@ -476,6 +486,7 @@ if k!='tyo':
         if is_la:
             z_=r_.random();la_=('modern' if z_<.34 else 'deco' if z_<.54 else 'brick' if z_<.76 else 'spanish') if nf>=3 else ('deco' if z_<.24 else 'stream' if z_<.48 else 'modern' if z_<.70 else 'brick' if z_<.80 else 'spanish')
             if t.get('building') in('church','school','parking','garage','garages'):la_='brick' if z_<.5 else 'deco'
+            la_=t.get('_la',la_)
             seed=(seed//5)*5 or 5 if la_=='brick' else seed
             if d<26:print('LAB',la_,round(c.x),round(c.y),nf,step_dn)
             LAN=globals().setdefault('LAN',{});LAN[la_]=LAN.get(la_,0)+1
@@ -541,6 +552,26 @@ if k!='tyo':
                         bx(0,L,0,.14,top-.55,top-.40,18,False);bx(0,L,0,.14,top-.30,top-.15,18,False)
                         if shop:bx(-.1,L+.1,0,.16,base+3.3,base+3.62,18)
                         for f2 in range(1,nf):bx(0,L,0,.10,base+f2*3.3+.02,base+f2*3.3+.62,18,False)
+                    elif la_=='grand':
+                        bx(-.45,L+.45,0,.50,base+3.26,base+3.62);bx(-.3,L+.3,0,.30,base+3.62,base+3.82)
+                        for i__ in range(0,nb+1):
+                            s_=min(L-.36,max(.36,i__*bw_));w_=.36 if i__%2==0 else .20;bx(s_-w_,s_+w_,0,.32 if i__%2==0 else .18,base+3.8,top-1.5)
+                            if i__%2==0:bx(s_-.50,s_+.50,0,.42,base+3.8,base+4.5);bx(s_-.44,s_+.44,0,.42,top-1.9,top-1.66);bx(s_-.54,s_+.54,0,.52,top-1.66,top-1.36);bx(s_-.42,s_+.42,-.2,.34,top+.55,top+1.55);bx(s_-.24,s_+.24,-.05,.20,top+1.55,top+2.2);bx(s_-.12,s_+.12,.0,.15,top+2.2,top+2.9)
+                        for i__ in range(nb):
+                            s_=(i__+.5)*bw_
+                            for f2 in range(1,nf):bx(s_-1.12,s_+1.12,0,.20,base+f2*3.3+.70,base+f2*3.3+.82,20,cl_)
+                            for f2 in (2,4):bx(s_-.95,s_+.95,0,.12,base+f2*3.3+.05,base+f2*3.3+.55,20,False);bx(s_-.55,s_+.55,.1,.20,base+f2*3.3+.16,base+f2*3.3+.44,20,False)
+                        bx(-.1,L+.1,0,.16,top-1.36,top-.62);bx(-.3,L+.3,0,.52,top-.42,top-.20);bx(-.55,L+.55,0,.95,top-.20,top+.22);bx(-.35,L+.35,-.1,.60,top+.22,top+.50)
+                        m_=int(L/.62)
+                        for q__ in range(m_):s_=(q__+.5)*L/m_;bx(s_-.13,s_+.13,.14,.46,top-.66,top-.42,20,False);bx(s_-.09,s_+.09,.16,.34,top+.50,top+1.22,20,False)
+                        bx(-.1,L+.1,.08,.42,top+1.22,top+1.40)
+                    elif la_=='bank':
+                        for i__ in range(nb+1):s_=min(L-.34,max(.34,i__*bw_));w_=.62 if i__ in(0,nb) else .30;bx(s_-w_ if i__ else 0,s_+w_ if i__<nb else L,0,.42 if i__ in(0,nb) else .30,base+(3.5 if shop else 0),top+(1.5 if i__ in(0,nb) else 1.0))
+                        for i__ in range(nb):
+                            s_=(i__+.5)*bw_;bx(s_-.07,s_+.07,0,.16,base+(3.5 if shop else 0),top-.5,20,False)
+                            for f2 in range(1,nf):bx(s_-bw_/2+.3,s_+bw_/2-.3,0,.12,base+f2*3.3-.25,base+f2*3.3+.50,20,False);bx(s_-.42,s_+.42,.1,.19,base+f2*3.3-.10,base+f2*3.3+.34,20,False)
+                        bx(-.2,L+.2,0,.48,top-.55,top-.25);bx(-.1,L+.1,-.1,.26,top-.05,top+.72)
+                        if shop:bx(-.3,L+.3,0,.55,base+3.26,base+3.62);bx(-.15,L+.15,0,.34,base+6.7,base+6.95)
                     elif la_=='stream':
                         for f2 in range(nf):
                             for g_ in(.0,.22,.44):bx(-.05,L+.05,0,.10,base+f2*3.3+2.72+g_,base+f2*3.3+2.82+g_,20,cl_)
@@ -563,11 +594,11 @@ if k!='tyo':
                         if nf>1:bx(0,L,0,.10,base+3.3,base+3.46,20,False)
                         if shop:
                             for i__ in range(nb+1):s_=min(L-.3,max(.3,i__*bw_));bx(s_-.3,s_+.3,0,.24,base,base+3.3,20)
-                    if step_dn and not shop and nb>=2:
+                    if step_dn and not shop and nb>=2 and '_la' not in t:
                         for i__ in range(nb): # garages where the ground floor is a plain retaining wall
                             s_=(i__+.5)*bw_;g_=float(TH([PT(s_,.6)[0]],[PT(s_,.6)[1]])[0]);cb_=base+ft*3.3-.35
                             if cb_-g_>2.5 and (i__+int(seed))%3!=2:bx(s_-1.32,s_+1.32,0,.10,g_-.3,g_+2.42,20,False);bx(s_-1.18,s_+1.18,.0,.13,g_-.3,g_+2.24,18,False)
-                    if (shop or t.get('building')=='hotel') and L>9 and cl_ and not BL_ and r_.random()<.62: # a blade sign over the pavement
+                    if '_la' not in t and (shop or t.get('building')=='hotel') and L>9 and cl_ and not BL_ and r_.random()<.62: # a blade sign over the pavement
                         s_=L-1.3 if r_.random()<.5 else 1.3;hh_=min(6.6,max(2.8,(top-base)-3.0));p_=PT(s_,.98)
                         if line.distance(Point(*PT(s_,1.8)))>HW+1.6:BL_.append(1);out.setdefault('blade',[]).append([round(float(p_[0]),2),round(base+3.6+(.3 if nf>1 else .0),2),round(float(p_[1]),2),round(math.atan2(nr_[0],nr_[2]),3),round(hh_,2),rng.randrange(8)])
                 if d<190 and L>1.2 and top-lo>4:
@@ -615,7 +646,7 @@ if k!='tyo':
                                 if f_==0 and i_==int(seed)%nb and not skirt:continue
                                 if la_:
                                     o_=PO.get((i_,f_),0);z_=(i_*7+int(seed))%5
-                                    ty={'modern':(36 if o_ else 13 if f_>0 and z_<3 else 35 if f_>0 else 33),'deco':(33 if z_<2 else 32),'stream':36,'brick':(32 if z_ else 33),'spanish':(34 if (i_+f_)%2==0 or z_==1 else 33 if z_<3 else 32)}[la_]
+                                    ty={'modern':(36 if o_ else 13 if f_>0 and z_<3 else 35 if f_>0 else 33),'deco':(33 if z_<2 else 32),'stream':36,'grand':(34 if f_==nf-1 else 3 if f_==1 and i_%2==0 else 33 if i_%2 else 32),'bank':(32 if bw_lim<3.3 else 33),'brick':(32 if z_ else 33),'spanish':(34 if (i_+f_)%2==0 or z_==1 else 33 if z_<3 else 32)}[la_]
                                     if la_=='modern' and int(seed)%3==0 and o_:ty=33
                                     if la_=='brick' and nf>=3 and i_==nb//2 and nb>=3 and 0<f_ and L>11:MOD.append((mx,y_,my,ang,23,seed))
                                     if ty==36 and bw_lim<3.6:ty=33
