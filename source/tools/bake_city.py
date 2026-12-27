@@ -341,14 +341,14 @@ if k!='tyo':
                 BHN=globals().get('BHN',0)+1
         # the beach towers: real balconies, frames, setbacks and rooftops hung on the walls, one design each
         twr=-1;MAIN=None
-        if k=='tlv' and h>=27 and d<130 and fam>=3 and '_base' not in t:
+        is_tw=(k=='tlv' and h>=27 and d<130 or k=='lax' and h>=24 and d<90) and fam>=3 and '_base' not in t
+        is_la=k=='lax' and stucco and not house and d<75 and area>90 and '_base' not in t;la_='';rot_=0
+        if k=='lax' and seed%5==0:seed+=1
+        if is_tw or is_la:
             if '_BT' not in globals():
                 from shapely.strtree import STRtree as _S2
                 _BT=_S2([b_[0] for b_ in B]);_BP=[b_[0] for b_ in B]
-            TWN=globals().get('TWN',-1)+1
-            twr={'Opera Tower':4,'Sheraton Tel Aviv':2,'David Kempinski Hotel Tel Aviv':0,'Dan Tel Aviv Hotel':2,'Sea Pearl Tower':1}.get(nm,[0,1,3,2,1,0,3][TWN%7]);seed=(seed//5)*5 or 5
-            if twr==2:seed+=1+TWN%3
-            tk={0:17,1:17,2:16,3:15,4:16}[twr];FH=3.2;nfl=int((h-4-.6)//FH);near_=[_BP[z_].buffer(.35) for z_ in _BT.query(pg.buffer(4)) if _BP[z_].centroid.distance(c)>.8 and _BP[z_].intersection(pg).area<.3*pg.area]
+            near_=[_BP[z_].buffer(.35) for z_ in _BT.query(pg.buffer(4)) if _BP[z_].centroid.distance(c)>.8 and _BP[z_].intersection(pg).area<.3*pg.area]
             np_=q[int(T.query([c.x,c.y])[1])];sea_=np.array([np_[0]-c.x,np_[1]-c.y]);sea_/=np.linalg.norm(sea_)
             def big_(g):
                 g=g.buffer(0);return g if g.geom_type=='Polygon' else max(g.geoms,key=lambda v_:v_.area) if not g.is_empty else None
@@ -401,6 +401,11 @@ if k!='tyo':
                 if glass==1:side(bz.buffer(-.07),y_+.06,y_+1.02,19,.05,wall_.buffer(.1));side(bz.buffer(-.05),y_+1.02,y_+1.08,20,.07,wall_.buffer(.1))
                 elif glass==0:side(bz.buffer(-.0),y_+.06,y_+.98,20,.14,wall_.buffer(.05))
                 else:side(bz,y_+.06,y_+.42,20,.14,wall_.buffer(.05));side(bz.buffer(-.04),y_+.42,y_+1.04,19,.05,wall_.buffer(.1))
+        if is_tw:
+            TWN=globals().get('TWN',-1)+1
+            twr={'Opera Tower':4,'Sheraton Tel Aviv':2,'David Kempinski Hotel Tel Aviv':0,'Dan Tel Aviv Hotel':2,'Sea Pearl Tower':1}.get(nm,[0,1,3,2,1,0,3][TWN%7]);seed=((seed//5)*5 or 5) if k=='tlv' else (seed if seed%5 else seed+1)
+            if twr==2:seed+=1+TWN%3
+            tk={0:17,1:17,2:16,3:15,4:16}[twr];FH=3.2;nfl=int((h-4-.6)//FH);
             VOL=[(pg,base,top)];MAIN=top
             if twr==4: # Opera Tower: a wide block that climbs in steps
                 MAIN=base+4+FH*6;VOL=[(pg,base,MAIN)];ax4=np.array([-sea_[1],sea_[0]]);y0_=MAIN;cur_=big_(pg.buffer(-3.2,join_style=2))
@@ -468,6 +473,25 @@ if k!='tyo':
                 side(ph2,top-.1,top+3.3,17,0.,None,True);ov=big_(ph2.buffer(.9,join_style=2));side(ov,top+3.3,top+3.62,20);flat(ov,((top+3.62,1),(top+3.3,-1)));p_=ph2.representative_point()
                 box_(p_.x,p_.y,sea_,min(4,math.sqrt(ph2.area)*.24),min(3,math.sqrt(ph2.area)*.17),top+3.6,top+6.4);box_(p_.x+1,p_.y,sea_,.09,.09,top+6.4,top+13+TWN%4)
                 for j in range(5):MOD.append((p_.x+rng.uniform(-3,3),top+3.62,p_.y+rng.uniform(-3,3),2.9,(8,5,9)[j%3],seed)) if ph2.buffer(-3).area>60 else None
+        if is_la:
+            z_=r_.random();la_=('modern' if z_<.34 else 'deco' if z_<.54 else 'brick' if z_<.76 else 'spanish') if nf>=3 else ('deco' if z_<.24 else 'stream' if z_<.48 else 'modern' if z_<.70 else 'brick' if z_<.80 else 'spanish')
+            if t.get('building') in('church','school','parking','garage','garages'):la_='brick' if z_<.5 else 'deco'
+            seed=(seed//5)*5 or 5 if la_=='brick' else seed
+            if d<26:print('LAB',la_,round(c.x),round(c.y),nf,step_dn)
+            LAN=globals().setdefault('LAN',{});LAN[la_]=LAN.get(la_,0)+1
+            rk_=np.array([line.distance(Point(*p_)) for p_ in ex]);ci_=int(rk_.argmin());pc_,pa_,pb_=ex[ci_],ex[ci_-1],ex[(ci_+1)%len(ex)]
+            d1_=(pa_-pc_)/(np.linalg.norm(pa_-pc_)+1e-6);d2_=(pb_-pc_)/(np.linalg.norm(pb_-pc_)+1e-6);square_=abs(float(d1_@d2_))<.35 and min(math.dist(pa_,pc_),math.dist(pb_,pc_))>7 and rk_[ci_]<45 and pg.buffer(-.3).contains(Point(*(pc_+(d1_+d2_)*1.5)))
+            if la_=='spanish' and square_ and r_.random()<.62: # a square corner tower under its own tiled roof
+                q_=pc_+(d1_+d2_)*1.86;ty_=top+3.3;pp_=Polygon([q_+d1_*2+d2_*2,q_-d1_*2+d2_*2,q_-d1_*2-d2_*2,q_+d1_*2-d2_*2]);side(pp_,base+3.3,ty_,24)
+                for dd_,oo_ in((d1_,d2_),(d2_,d1_),(-d1_,d2_),(-d2_,d1_)):MOD.append((q_[0]+dd_[0]*2.0,top,q_[1]+dd_[1]*2.0,math.atan2(dd_[0],dd_[1]),34,seed));
+                C4=[q_+(d1_*u_+d2_*v_)*2.55 for u_,v_ in((1,1),(-1,1),(-1,-1),(1,-1))]
+                for p0,p1 in zip(C4,C4[1:]+C4[:1]):
+                    m_=(p0+p1)/2-q_;m_/=np.linalg.norm(m_);V.append(((p0[0],ty_,p0[1],0,0),(p1[0],ty_,p1[1],1.27,0),(q_[0],ty_+1.75,q_[1],.64,.75),(float(m_[0]*.55),.83,float(m_[1]*.55)),21,seed))
+                pp2=Polygon(C4);side(pp2,ty_-.16,ty_+.02,20);flat(pp2,((ty_-.16,-1),))
+            if la_=='deco' and square_ and nf>=2 and r_.random()<.7: # a stepped pylon marking the corner
+                q_=pc_+(d1_+d2_)*.75;hh_=top+(3.4 if nf<4 else 4.6)
+                for w_,y1_ in((1.35,hh_-1.6),(1.0,hh_-.7),(.62,hh_)):box_(q_[0],q_[1],d1_,w_,w_,base+3.4,y1_,18 if w_>1.2 else 20)
+        BL_=[]
         EDG=[]
         for a,b in zip(ex,np.roll(ex,-1,0)):
             L=math.dist(a,b)
@@ -486,6 +510,66 @@ if k!='tyo':
                 nb=max(1,int(round(L/(3.1 if k=='ama' else 3.7))));lay=(22 if d<95 else 25) if k=='ama' else ((23 if shop else 24) if d<70 else (26 if shop else 27))
                 if L<2.3:nb=0
                 quad(a,b,lo,lo,top+up_,top+up_,0,nb if nb else .02,(lo-base)/3.3,(top-base+min(up_,.45))/3.3,lay,seed,nr_)
+                PO={}
+                if la_ and L>4.2 and line.distance(pc)<52 and not blocked((a[0]+b[0])/2+nr_[0]*1.4,(a[1]+b[1])/2+nr_[2]*1.4,own_):
+                    ua=np.array([b[0]-a[0],b[1]-a[1]])/L;na=np.array([nr_[0],nr_[2]]);a0_=np.array(a,float);cl_=line.distance(pc)<30;bw_=L/max(nb,1)
+                    PT=lambda s_,e_:a0_+ua*s_+na*e_
+                    def bx(s0,s1,e0,e1,y0_,y1_,ly=20,cap=True):
+                        c0_,c1_,d0_,d1__=PT(s0,e0),PT(s1,e0),PT(s0,e1),PT(s1,e1);uw=(s1-s0)/3.3
+                        quad(d0_,d1__,y0_,y0_,y1_,y1_,0,uw,(y0_-base)/3.3,(y1_-base)/3.3,ly,seed,nr_)
+                        for p_,q_,sg_ in((c0_,d0_,-1),(d1__,c1_,1)):quad(p_,q_,y0_,y0_,y1_,y1_,0,(e1-e0)/3.3,(y0_-base)/3.3,(y1_-base)/3.3,ly,seed,(float(ua[0]*sg_),0,float(ua[1]*sg_)))
+                        if cap:
+                            for yy_,up__ in((y1_,1),(y0_,-1)):V.append(((c0_[0],yy_,c0_[1],0,0),(c1_[0],yy_,c1_[1],1,0),(d1__[0],yy_,d1__[1],1,.1),(c0_[0],yy_,c0_[1],0,0),(d1__[0],yy_,d1__[1],1,.1),(d0_[0],yy_,d0_[1],0,.1),(0,up__,0),20,seed))
+                    ft=1 if shop or nf>2 else 0
+                    if step_dn:ft=min(nf-1,max(ft,math.ceil((float(th.max())+2.2-base)/3.3)))
+                    if la_=='modern' and nb>=2:
+                        k_=1 if nb<5 else 2;st_=int(seed)%2;o_=1.0 if line.distance(Point(*PT(L/2,1.2)))>HW+3 else .45
+                        i__=st_
+                        while i__+k_<=nb:
+                            f1=max(1,nf-(1 if nf>=4 and (i__//(k_+1))%2 else 0))
+                            if nf>1:bx(i__*bw_+.12,(i__+k_)*bw_-.12,0,o_,base+3.3*ft-.1,base+f1*3.3+(.75 if f1==nf else -.05),18)
+                            for i2 in range(i__,i__+k_):
+                                for f2 in range(ft,f1):PO[(i2,f2)]=o_
+                            i__+=k_+1+(1 if nb>7 and i__%3==0 else 0)
+                        bx(-.1,L+.1,0,.42,top-.05,top+.20)
+                        if ft:bx(-.05,L+.05,0,.85,base+3.02,base+3.26,20)
+                        if nf==1:bx(L*.06,L*.42,0,.22,base+.0,top+1.1,18)
+                    elif la_=='deco':
+                        for i__ in range(nb+1):
+                            mid_=abs(i__-nb/2)<1.6;s_=min(L-.24,max(.24,i__*bw_));bx(s_-.24,s_+.24,0,.30,base+(3.35 if shop else 0),top+(1.5 if mid_ else .75),20)
+                        for w_,y_,e_ in((.24,1.0,.12),(.15,1.75,.16),(.07,2.4,.20)):bx(L*(.5-w_),L*(.5+w_),-.22,e_,top-.05,top+y_,18 if w_>.2 else 20)
+                        bx(0,L,0,.14,top-.55,top-.40,18,False);bx(0,L,0,.14,top-.30,top-.15,18,False)
+                        if shop:bx(-.1,L+.1,0,.16,base+3.3,base+3.62,18)
+                        for f2 in range(1,nf):bx(0,L,0,.10,base+f2*3.3+.02,base+f2*3.3+.62,18,False)
+                    elif la_=='stream':
+                        for f2 in range(nf):
+                            for g_ in(.0,.22,.44):bx(-.05,L+.05,0,.10,base+f2*3.3+2.72+g_,base+f2*3.3+2.82+g_,20,cl_)
+                        bx(-.6,L+.6,0,1.35,base+2.98,base+3.22,20);bx(-.62,L+.62,1.30,1.38,base+2.98,base+3.32,18,False);bx(L*.5-1.4,L*.5+1.4,-.1,.2,top-.1,top+1.7,18);bx(L*.5-.12,L*.5+.12,-.1,.55,top-1.2,top+2.6,20)
+                    elif la_=='brick':
+                        bx(-.15,L+.15,0,.62,top+.10,top+.42);bx(-.08,L+.08,0,.34,top-.28,top+.10);bx(0,L,0,.12,top-1.0,top-.86,20,False)
+                        if cl_:
+                            m_=int(L/.85)
+                            for q__ in range(m_):bx((q__+.5)*L/m_-.13,(q__+.5)*L/m_+.13,.34,.56,top-.26,top+.10,20,False)
+                        if shop or nf>2:bx(-.05,L+.05,0,.30,base+3.24,base+3.50)
+                        for i__ in range(nb):
+                            for f2 in range(1 if shop else 0,nf):s_=(i__+.5)*bw_;bx(s_-.95,s_+.95,0,.16,base+f2*3.3+2.42,base+f2*3.3+2.66,20,False)
+                    elif la_=='spanish':
+                        y0_,y1_,ee=top-.10,top+.80,.78;sl_=math.hypot(ee,y1_-y0_);p0,p1,p2,p3=PT(-.45,ee),PT(L+.45,ee),PT(L+.1,0),PT(-.1,0);nt=(float(na[0]*.75),.66,float(na[1]*.75))
+                        for A__,B__,C__ in(((p0,y0_,0,0),(p1,y0_,(L+.9)/4,0),(p2,y1_,(L+.5)/4,sl_/4)),((p0,y0_,0,0),(p2,y1_,(L+.5)/4,sl_/4),(p3,y1_,.1,sl_/4))):V.append(tuple((q_[0][0],q_[1],q_[0][1],q_[2],q_[3]) for q_ in(A__,B__,C__))+(nt,21,seed))
+                        bx(-.40,L+.40,.0,.72,top-.22,top-.12)
+                        if cl_:
+                            m_=int(L/.95)
+                            for q__ in range(m_):bx((q__+.5)*L/m_-.07,(q__+.5)*L/m_+.07,0,.66,top-.42,top-.22,18,False)
+                        if nf>1:bx(0,L,0,.10,base+3.3,base+3.46,20,False)
+                        if shop:
+                            for i__ in range(nb+1):s_=min(L-.3,max(.3,i__*bw_));bx(s_-.3,s_+.3,0,.24,base,base+3.3,20)
+                    if step_dn and not shop and nb>=2:
+                        for i__ in range(nb): # garages where the ground floor is a plain retaining wall
+                            s_=(i__+.5)*bw_;g_=float(TH([PT(s_,.6)[0]],[PT(s_,.6)[1]])[0]);cb_=base+ft*3.3-.35
+                            if cb_-g_>2.5 and (i__+int(seed))%3!=2:bx(s_-1.32,s_+1.32,0,.10,g_-.3,g_+2.42,20,False);bx(s_-1.18,s_+1.18,.0,.13,g_-.3,g_+2.24,18,False)
+                    if (shop or t.get('building')=='hotel') and L>9 and cl_ and not BL_ and r_.random()<.62: # a blade sign over the pavement
+                        s_=L-1.3 if r_.random()<.5 else 1.3;hh_=min(6.6,max(2.8,(top-base)-3.0));p_=PT(s_,.98)
+                        if line.distance(Point(*PT(s_,1.8)))>HW+1.6:BL_.append(1);out.setdefault('blade',[]).append([round(float(p_[0]),2),round(base+3.6+(.3 if nf>1 else .0),2),round(float(p_[1]),2),round(math.atan2(nr_[0],nr_[2]),3),round(hh_,2),rng.randrange(8)])
                 if d<190 and L>1.2 and top-lo>4:
                     tx_,ty_=(b[0]-a[0])/L,(b[1]-a[1])/L
                     def ledge(y0_,y1_,e_):
@@ -499,7 +583,7 @@ if k!='tyo':
                         ledge(top-.10,top+.03,.10)
                 if nb and d<(95 if k=='ama' else 70):
                     ang=math.atan2(nr_[0],nr_[2]);bal=bstyle<.72 and L>6;stair=nb//2 if k=='tlv' and nb>=3 and ((bh and (bzone is None or bzone.distance(Point((a[0]+b[0])/2+nr_[0]*.3,(a[1]+b[1])/2+nr_[2]*.3))>.4)) or (not bh and int(seed)%5<2)) else -1;door=int(seed)%nb if k=='ama' and nb>=2 else -1
-                    ux_,uy_=(b[0]-a[0])/L,(b[1]-a[1])/L
+                    ux_,uy_=(b[0]-a[0])/L,(b[1]-a[1])/L;bw_lim=L/nb
                     # drainpipes at the party walls, meters at street level
                     if L>5 and not blocked(a[0]+ux_*.3+nr_[0]*.3,a[1]+uy_*.3+nr_[2]*.3,own_):
                         for f_ in range(nf):
@@ -529,6 +613,16 @@ if k!='tyo':
                                 if y_<lo+.5 or rng.random()<.04:continue
                                 if step_dn and float(TH([mx+nr_[0]*.4],[my+nr_[2]*.4])[0])>y_+.45:continue
                                 if f_==0 and i_==int(seed)%nb and not skirt:continue
+                                if la_:
+                                    o_=PO.get((i_,f_),0);z_=(i_*7+int(seed))%5
+                                    ty={'modern':(36 if o_ else 13 if f_>0 and z_<3 else 35 if f_>0 else 33),'deco':(33 if z_<2 else 32),'stream':36,'brick':(32 if z_ else 33),'spanish':(34 if (i_+f_)%2==0 or z_==1 else 33 if z_<3 else 32)}[la_]
+                                    if la_=='modern' and int(seed)%3==0 and o_:ty=33
+                                    if la_=='brick' and nf>=3 and i_==nb//2 and nb>=3 and 0<f_ and L>11:MOD.append((mx,y_,my,ang,23,seed))
+                                    if ty==36 and bw_lim<3.6:ty=33
+                                    MOD.append((mx+nr_[0]*o_,y_,my+nr_[2]*o_,ang,ty,seed))
+                                    if f_>0 and not o_ and ty in(32,33) and rng.random()<.07:MOD.append((mx+ux_*1.35,y_,my+uy_*1.35,ang,5,seed))
+                                    if ty==13 and d<60 and rng.random()<.4:GREEN.append([round(float(mx+ux_*rng.uniform(-1,1)+nr_[0]*1.0),2),round(float(y_+.28),2),round(float(my+uy_*rng.uniform(-1,1)+nr_[2]*1.0),2),11])
+                                    continue
                                 ap=t.get('building') in('apartments','hotel') and bal and bstyle<.34 and i_%2==0 and f_>0
                                 MOD.append((mx,y_,my,ang,(6 if bstyle<.2 else 3) if ap else (33 if (int(seed)+i_)%3==0 or L/nb>4.4 else 34 if int(seed)%6==1 else 32),seed))
                                 if f_>0 and rng.random()<.03:MOD.append((mx+ux_*1.3,y_,my+uy_*1.3,ang,5,seed))
@@ -795,4 +889,4 @@ if k=='tlv':
             if any((x-a_)**2+(y-b_)**2<12 for a_,b_,_ in um[-60:]):continue
             um.append((round(float(x)+r7.uniform(-.2,.2),1),round(float(y)+r7.uniform(-.2,.2),1),(s_//148)%4))
     out['umb']=um;print('umbrellas',len(um))
-print('towers',globals().get('TWN',-1)+1);print('bauhaus',globals().get('BHN'));json.dump(out,open(f'{k}_city.json','w'));print('ok')
+print('la',globals().get('LAN'),'blades',len(out.get('blade',[])));print('towers',globals().get('TWN',-1)+1);print('bauhaus',globals().get('BHN'));json.dump(out,open(f'{k}_city.json','w'));print('ok')

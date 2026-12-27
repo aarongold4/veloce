@@ -1,0 +1,2 @@
+import {open} from './shot.mjs';import fs from 'fs';fs.mkdirSync('/tmp/ti',{recursive:true});const {b,p}=await open('http://localhost:5199/treeimp.html');await p.waitForFunction('window.ready');const R={};
+for(const n of ['tZ','tG','tF','tE','tH','tO','tS','tP','tY']){R[n]=await p.evaluate(n=>load(n),n);for(let v=0;v<8;v++)for(let m=0;m<3;m++){const u=await p.evaluate(([v,m])=>shot(v,m,1536),[v,m]);fs.writeFileSync(`/tmp/ti/${n}_${v}${m}.png`,Buffer.from(u.split(',')[1],'base64'))}console.log(n,R[n])}fs.writeFileSync('/tmp/ti/s.json',JSON.stringify(R));await b.close()
