@@ -17,7 +17,7 @@ export function loadCarData(id,lod){
   const k=id+lod;if(!cache.has(k))cache.set(k,(async()=>{
     await Promise.all([MeshoptDecoder.ready,lodReady]);
     const b=await(await fetch(`a/cars/${k}.bin?v=${__V__}`)).arrayBuffer();const hl=new DataView(b).getUint32(0,true);
-    const h=JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,hl)));const o=4+hl;h.g={};
+    const h=JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,hl)));const o=4+hl;h.g={};/* the Hyperconcept's front tyres filled their arches to the skin */if(id==='hyper')for(const w of h.wheels)if(w.z>0){w.r=.337;w.y=.337}
     for(const m of h.m){const vb=new Uint8Array(m.n*16);MeshoptDecoder.decodeVertexBuffer(vb,m.n,16,new Uint8Array(b,o+m.v[0],m.v[1]));
       const ib=new Uint8Array(m.i*4);MeshoptDecoder.decodeIndexBuffer(ib,m.i,4,new Uint8Array(b,o+m.x[0],m.x[1]));
       const g=new T.BufferGeometry();const i16=new T.InterleavedBuffer(new Int16Array(vb.buffer),8),i8=new T.InterleavedBuffer(new Int8Array(vb.buffer),16),u8=new T.InterleavedBuffer(new Uint8Array(vb.buffer),16);
@@ -25,7 +25,7 @@ export function loadCarData(id,lod){
       const p=new Float32Array(m.n*3);for(let i=0;i<m.n;i++)for(let j=0;j<3;j++)p[i*3+j]=i16.array[i*8+j]/32767*m.s;
       g.setAttribute('position',new T.BufferAttribute(p,3));g.setAttribute('normal',new T.InterleavedBufferAttribute(i8,3,8,true));g.setAttribute('fin',new T.InterleavedBufferAttribute(u8,2,12,false));
       g.setIndex(new T.BufferAttribute(new Uint32Array(ib.buffer),1));g.computeBoundingSphere();if(m.i>9000)addLow(g,Math.min(.5,(m.k==='body'?36000:9000)/m.i),.03);h.g[m.k]=g}
-    return h})());
+    {/* the wheel model is the rear one: how much each corner must scale it to match its own size */const g=h.g.wheel;g.computeBoundingBox();const R=Math.max(g.boundingBox.max.y,-g.boundingBox.min.y);for(const w of h.wheels){w.k=w.r/R;(globalThis.__wk??={})[id+(w.z>0?'F':'R')]=+w.k.toFixed(4)}}return h})());
   return cache.get(k)}
 
 const N=19;
@@ -146,11 +146,11 @@ export async function makeCar(id,spec,lod=0){
   const mk=(geo,m)=>{const o=new T.Mesh(geo,m);o.castShadow=true;o.receiveShadow=true;return useLow(o,38)};
   const bodyM=mk(d.g.body,mat);body.add(bodyM);const gl=mk(d.g.glass,glass);gl.renderOrder=3;gl.castShadow=true;body.add(gl);
   const wg=d.g.wing?mk(d.g.wing,mat):null;if(wg){wg.name='wing';body.add(wg)}
-  const wheels=d.wheels.map((w,i)=>{const hub=new T.Group();hub.position.set(w.x,w.y,w.z);const spin=new T.Group();const m=mk(d.g.wheel,wm);if(w.x<0)m.rotation.y=Math.PI;spin.add(m);hub.add(spin);const sr=new T.Mesh(sm.g,smM);sr.renderOrder=2;sr.receiveShadow=true;if(w.x<0)sr.rotation.y=Math.PI;sr.visible=false;hub.add(sr);if(d.g.cal){const c=mk(d.g.cal,mat);if(w.x<0)c.rotation.y=Math.PI;hub.add(c)}g.add(hub);return {hub,spin,sr,r:w.r,front:i<2}});
+  const wheels=d.wheels.map((w,i)=>{const hub=new T.Group();hub.position.set(w.x,w.y,w.z);hub.scale.set(1,w.k,w.k);const spin=new T.Group();const m=mk(d.g.wheel,wm);if(w.x<0)m.rotation.y=Math.PI;spin.add(m);hub.add(spin);const sr=new T.Mesh(sm.g,smM);sr.renderOrder=2;sr.receiveShadow=true;if(w.x<0)sr.rotation.y=Math.PI;sr.visible=false;hub.add(sr);if(d.g.cal){const c=mk(d.g.cal,mat);if(w.x<0)c.rotation.y=Math.PI;hub.add(c)}g.add(hub);return {hub,spin,sr,r:w.r,front:i<2}});
   {const q=tail(id,[d.g.body,d.g.glass]);if(q)body.add(q)}
   const dv=driver(id,[d.g.body,d.g.glass],spec);if(dv)body.add(dv);
   if(cab){cab.exterior(false);body.add(cab.group)}
-  const roll=(u,dirt)=>{const k=Math.max(0,Math.min(1,(Math.abs(u)-6)/9));wm.userData.u.uBlur.value=k*k*(3-2*k);for(const w of wheels)w.sr.visible=k>.02;mat.userData.u.uDirt.value=wm.userData.u.uDirt.value=dirt};const car={id,cab,dv,roll,wm,group:g,body,wheels,mat,glass,data:d,spec,nd:0,
+  const roll=(u,dirt)=>{const k=Math.max(0,Math.min(1,(Math.abs(u)-6)/9));wm.userData.u.uBlur.value=k*k*(3-2*k);for(const w of wheels)w.sr.visible=k>.02;mat.userData.u.uDirt.value=wm.userData.u.uDirt.value=dirt};/* room between tyre and bodywork: the body may not lean further than this */const car={id,cab,dv,gap:{hyper:.024,concept:.040,gtr:.046,p911:.028,rx7:.028,falco:.06,strale:.036}[id]||.03,roll,wm,group:g,body,wheels,mat,glass,data:d,spec,nd:0,
     // j: closing speed in m/s; (x,z): direction of the blow in car space
     dent(x,z,j){const l=Math.hypot(x,z)||1;x/=l;z/=l;const hx=(d.max[0]-d.min[0])/2,hz=(d.max[2]-d.min[2])/2,cz=(d.max[2]+d.min[2])/2,k=Math.min(hx/Math.max(.001,Math.abs(x)),hz/Math.max(.001,Math.abs(z)));const px=x*k*.96+(Math.abs(z)>.7?(Math.random()-.5)*hx:0),pz=z*k*.96+cz+(Math.abs(x)>.7?(Math.random()-.5)*hz*1.1:0),py=.42+Math.random()*.28;
       const D=dents.uDent.value,V=dents.uDir.value;let i=-1;for(let q=0;q<ND;q++)if(V[q].w>0&&Math.hypot(D[q].x-px,D[q].z-pz)<.45)i=q;if(i<0)i=car.nd++%ND;const s=Math.min(1,.3+j*.075),dp=Math.min(.24,.03+j*.017),o=V[i].w>0;
@@ -162,6 +162,6 @@ export async function makeCar(id,spec,lod=0){
 
 // One light mesh for a whole parked car: body, glass and wheels together.
 export async function parkedGeo(id){const d=await loadCarData(id,1);const P=[],N=[],F=[],I=[];const add=(g,m)=>{const L=g.userData.low?.low||[0,g.index.count],ix=g.index.array,A=g.attributes,map=new Map(),v=new T.Vector3(),n=new T.Vector3(),nm=new T.Matrix3().getNormalMatrix(m);for(let i=L[0];i<L[0]+L[1];i++){const k=ix[i];let q=map.get(k);if(q===undefined){q=P.length/3;map.set(k,q);v.fromBufferAttribute(A.position,k).applyMatrix4(m);n.fromBufferAttribute(A.normal,k).applyMatrix3(nm).normalize();P.push(v.x,v.y,v.z);N.push(n.x,n.y,n.z);F.push(A.fin.getX(k),A.fin.getY(k))}I.push(q)}};
-  const M=new T.Matrix4();add(d.g.body,M);add(d.g.glass,M);for(const w of d.wheels){const m=new T.Matrix4().makeRotationY(w.x<0?Math.PI:0).setPosition(w.x,w.y,w.z);add(d.g.wheel,m)}
+  const M=new T.Matrix4();add(d.g.body,M);add(d.g.glass,M);for(const w of d.wheels){const m=new T.Matrix4().makeRotationY(w.x<0?Math.PI:0).setPosition(w.x,w.y,w.z).scale(new T.Vector3(1,w.k,w.k));add(d.g.wheel,m)}
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('normal',new T.Float32BufferAttribute(N,3));g.setAttribute('fin',new T.Float32BufferAttribute(F,2));g.setIndex(I);addLow(g,Math.min(.5,7800/I.length),.08);g.computeBoundingSphere();return {g,d}}
 export function parkedMat(d,color,finish='gloss'){const m=patch(carMaterial(1,true),{key:'pk'});applySpec([m],{color,finish,livery:'none',accent:'#101114',rim:'#8d9298',cal:'#222428'},d);const u=m.userData.u;u.uHead.value=0;return m}
