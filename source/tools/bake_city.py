@@ -230,6 +230,7 @@ if k=='tlv':
     print('infill lots',nn_)
 # ---- extruded buildings
 if k!='tyo':
+    if k=='ama':exec(open('ama_relief.py').read())
     V=[];MOD=[];GREEN=[];bm0=fill([list(b[0].exterior.coords) for b in B]);cnt=0;TH_={0:10.5,1:9.9,2:10.0,3:17.5,4:14.,5:14.,6:14.} # tile height per family; layers = family*3+variant, families 4+ single PBR
     WD={0:10.5,1:10.5,2:14.,3:26.,4:14.,5:14.,6:14.}
     def quad(a,b,ya0,yb0,y1a,y1b,u0,u1,v0,v1,layer,seed,nrm):V.append(((a[0],ya0,a[1],u0,v0),(b[0],yb0,b[1],u1,v0),(b[0],y1b,b[1],u1,v1),(a[0],ya0,a[1],u0,v0),(b[0],y1b,b[1],u1,v1),(a[0],y1a,a[1],u0,v1),nrm,layer,seed))
@@ -521,6 +522,7 @@ if k!='tyo':
                 nb=max(1,int(round(L/(3.1 if k=='ama' else 3.7))));lay=(22 if d<95 else 25) if k=='ama' else ((23 if shop else 24) if d<70 else (26 if shop else 27))
                 if L<2.3:nb=0
                 quad(a,b,lo,lo,top+up_,top+up_,0,nb if nb else .02,(lo-base)/3.3,(top-base+min(up_,.45))/3.3,lay,seed,nr_)
+                AO=am_front(a,b,seed,nr_,base,lo,top,nb,nf,d,own_,up_,skirt,0,0) if k=='ama' and d<190 else {}
                 PO={}
                 if la_ and L>4.2 and line.distance(pc)<52 and not blocked((a[0]+b[0])/2+nr_[0]*1.4,(a[1]+b[1])/2+nr_[2]*1.4,own_):
                     ua=np.array([b[0]-a[0],b[1]-a[1]])/L;na=np.array([nr_[0],nr_[2]]);a0_=np.array(a,float);cl_=line.distance(pc)<30;bw_=L/max(nb,1)
@@ -628,6 +630,8 @@ if k!='tyo':
                             if base+f_*3.3+.5<ct_:continue
                             if i_==stair:
                                 MOD.append((mx,base+f_*3.3,my,ang,12,seed));continue
+                            if (i_,f_) in AO:
+                                ty,o_=AO[(i_,f_)];MOD.append((mx+nr_[0]*o_,base+f_*3.3,my+nr_[2]*o_,ang,ty,seed));continue
                             if i_==door and f_==0 and base>=lo+.9:
                                 MOD.append((mx,base,my,ang,14,seed));continue
                             if bh and not(shop and f_==0):
@@ -745,6 +749,7 @@ if k!='tyo':
                 for _ in range(rq.choice([1,2,2,3])):
                     s_=spot(.6)
                     if s_:bx(s_[0],s_[1],rq.uniform(.9,1.6),.9,top-.1,top+rq.uniform(.7,1.3),an_,20)
+        if k=='ama' and stucco and not skirt and not hip and d<420 and h<20 and top-base>3:am_roof(pg,base,top,seed,own_,d,area)
         # tiled hip roof on compact houses
         if hip:
             mr=pg.minimum_rotated_rectangle;mc=np.array(mr.exterior.coords)[:4] if mr.geom_type=='Polygon' else None
@@ -770,7 +775,7 @@ if k!='tyo':
         for f in ix:
             A_,B_,C_=vv[f[0]],vv[f[1]],vv[f[2]];V.append(((A_[0],rt,A_[1],(A_[0]-ox_)/4,(A_[1]-oz_)/4),(B_[0],rt,B_[1],(B_[0]-ox_)/4,(B_[1]-oz_)/4),(C_[0],rt,C_[1],(C_[0]-ox_)/4,(C_[1]-oz_)/4),(0,1,0),21,seed))
     np.array([(x,y,z,a_) for x,y,z,a_,_,_ in MOD],'f4').tofile(f'{k}_mod_f.bin');np.array([(t_,sd) for *_,t_,sd in MOD],'u1').tofile(f'{k}_mod_b.bin');print('modules',len(MOD),'green',len(GREEN));out['green']=GREEN
-    print('top storeys',sub_,'dropped',dropped,'polys',len(V));json.dump(lm,open(f'{k}_lm.json','w'))
+    print(globals().get('AMN'));print('top storeys',sub_,'dropped',dropped,'polys',len(V));json.dump(lm,open(f'{k}_lm.json','w'))
     PP,NN,UU,LL,SS=[],[],[],[],[]
     for v in V:
         ps=v[:-3];

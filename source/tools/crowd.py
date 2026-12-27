@@ -31,6 +31,7 @@ for k in sys.argv[1:]:
                         row=0 if rng.random()<.72 else 1;put(rng.uniform(1.7,2.5) if row==0 else rng.uniform(4.2,5.6),rng.uniform(-.4,.4),face+rng.uniform(-.6,.6),[0,1,1,2,3,4,5,6,7,7,8,9,10,11,14,15,18,18,19,20,21,21] if row==0 else [0,2,4,6,11,1,7,14,15,19,20])
                 i+=rng.choice([.3,.35,.45,.6,1.2]) if rng.random()<.8 else 2.5
     s0=len(L);F=np.fromfile(f'{k}_mod_f.bin','f4').reshape(-1,4);U=np.fromfile(f'{k}_mod_b.bin','u1').reshape(-1,2);Z={1:(.52,.06),3:(.72,.02),6:(.68,.0),13:(.8,.0),17:(.45,.06),21:(.78,.0),22:(.78,.02)}
+    if C.get('terr'):TR_=np.array(C['terr'],'f4');F=np.r_[F,TR_];U=np.r_[U,np.full((len(TR_),2),201,'u1')];Z[201]=(.0,.0)
     dq=T.query(F[:,[0,2]])[0]
     for f,u,q in zip(F,U,dq):
         if u[0] in Z and q<45 and f[1]<24+Q[T.query([f[0],f[2]])[1],1]:
