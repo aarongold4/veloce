@@ -1,6 +1,6 @@
 <!doctype html><script type="module">
 import * as T from 'three';
-const bark={tF:1.5,tE:1.15,tP:1.3,tO:1.2},BT={tE:'bark_p',tP:'bark_n'};const L=new T.TextureLoader();
+const bark={tF:1.5,tE:1.15,tP:1.3,tO:1.2,pA:1.15,pB:1.15,pC:1.15},BT={tE:'bark_p',tP:'bark_n',pA:'bark_n',pB:'bark_n',pC:'bark_n'};const L=new T.TextureLoader();
 const r=new T.WebGLRenderer({antialias:false,alpha:true,preserveDrawingBuffer:true});r.setClearColor(0,0);r.outputColorSpace=T.LinearSRGBColorSpace;document.body.append(r.domElement);
 const cache={};
 window.load=async n=>{const buf=await(await fetch('treein/tree_'+n+'.bin')).arrayBuffer();const [nv,ni]=new Uint32Array(buf,0,2);const D=new DataView(buf,8),P=new Float32Array(nv*3),N=new Float32Array(nv*3),U=new Float32Array(nv*2),C=new Float32Array(nv*2);let rx=0,ry=0;for(let i=0;i<nv;i++){const o=i*16;for(let j=0;j<3;j++){P[i*3+j]=D.getInt16(o+j*2,true)/1000;N[i*3+j]=D.getInt8(o+8+j)/127}C[i*2]=D.getUint8(o+6)/170;C[i*2+1]=D.getUint8(o+7);U[i*2]=D.getInt16(o+12,true)/512;U[i*2+1]=D.getInt16(o+14,true)/512;rx=Math.max(rx,Math.hypot(P[i*3],P[i*3+2]));ry=Math.max(ry,P[i*3+1])}

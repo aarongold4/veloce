@@ -1,0 +1,13 @@
+// how bright is each plant close up and as its far picture, seen from the same spot?
+const t0=Date.now();import {open} from './shot.mjs';const [,,k,...L]=process.argv;const {b,p}=await open('http://localhost:5200/index.html',{w:640,h:400});p.setDefaultTimeout(280000);
+await p.evaluate(k=>{window.__noblur=1;__v.S.q=1;__v.S.track=k;__v.S.line=0;__v.R.warm=async()=>{};return __v.race()},k);await p.waitForFunction("__v.mode==='race'");
+const T={};for(const s of L.map(Number)){const o=await p.evaluate(s=>{const v=__v,c=v.R.cam,W=v.W,r=v.R.r,out=[];v.setGo();v.cam=0;v.P.reset(s,0);v.step(1/120);for(let j=0;j<30;j++){v.sync(1/60);v.camera(.05)}const P=v.P;
+ const all=[],sc=W.scene;const names=new Set();sc.traverse(m=>{if(m.isInstancedMesh&&/^near:/.test(m.name))names.add(m.name.slice(5))});
+ for(const yaw of [-50,50]){const a=P.yaw+yaw*Math.PI/180;c.position.set(P.x,P.y+2.2,P.z);c.fov=70;c.updateProjectionMatrix();c.lookAt(P.x+Math.sin(a)*100,P.y+12,P.z+Math.cos(a)*100);c.updateMatrixWorld();v.R.frame(v.W.cars[0].group.position,0,2);
+ const vis=[];sc.traverse(m=>{if(m.isMesh||m.isPoints||m.isLine||m.isSprite){vis.push([m,m.visible]);m.visible=false}});const bg=sc.background;sc.background=null;const au=r.shadowMap.autoUpdate;r.shadowMap.autoUpdate=false;const far=c.far;r.setClearColor(0,0);
+ const RT=new (r.getRenderTarget()?.constructor||Object)();
+ const gl=r.getContext(),w=gl.drawingBufferWidth,h=gl.drawingBufferHeight,px=new Uint8Array(w*h*4);
+ for(const n of names){const nd=n.startsWith('sL')||n.startsWith('tS')?15:n.startsWith('sB')?17:28;c.far=nd;c.updateProjectionMatrix();const q={};for(const [kind,u] of [['near',-1000],['far',1000]]){for(const [m,f] of vis)m.visible=f&&m.name===kind+':'+n;v.G.uFar.value=u;r.setRenderTarget(null);r.clear();r.render(sc,c);gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,px);let N=0,R=0,G=0,B=0,S=0;for(let i=0;i<px.length;i+=4)if(px[i]+px[i+1]+px[i+2]>4){N++;R+=px[i];G+=px[i+1];B+=px[i+2]}q[kind]=[N,R,G,B]}if(q.near[0]>300&&q.far[0]>300)out.push([n,q])}
+ v.G.uFar.value=0;c.far=far;c.updateProjectionMatrix();for(const [m,f] of vis)m.visible=f;sc.background=bg;r.shadowMap.autoUpdate=au}return out},s);console.log(s,o.length,(Date.now()-t0)/1000);
+ for(const [n,q] of o){const t=T[n]??={near:[0,0,0,0],far:[0,0,0,0]};for(const k of ['near','far'])q[k].forEach((x,i)=>t[k][i]+=x)}}
+for(const n in T){const t=T[n],m=k=>t[k].slice(1).map(x=>x/t[k][0]);const a=m('near'),f=m('far');console.log(n.padEnd(8),'near',a.map(x=>x.toFixed(0)).join(','),'far',f.map(x=>x.toFixed(0)).join(','),'far needs x',a.map((x,i)=>(x/f[i]).toFixed(2)).join(','),'size',(t.far[0]/t.near[0]).toFixed(2))}await b.close()
