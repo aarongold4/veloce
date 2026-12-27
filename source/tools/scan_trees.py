@@ -8,6 +8,7 @@ S={'sO':dict(src='island_tree_01',node='',h=6.4,cell=.20,win=.47,trunk=2200,limb
    'sQ':dict(src='island_tree_02',node='',h=5.6,cell=.195,win=.46,trunk=1900,limb=2600,wood=(0,),br=(2,),leaf=(1,),tint=((.13,.17,.07),.40)),
    'sB':dict(src='searsia_burchellii',node='searsia_burchellii_large',h=3.4,cell=.17,win=.40,trunk=0,limb=3000,wood=(),br=(1,2),leaf=(0,),tint=((.17,.19,.09),.25)),
    'sL':dict(src='searsia_lucida',node='searsia_lucida_a',h=2.6,cell=.15,win=.36,trunk=0,limb=2000,wood=(),br=(0,2),leaf=(1,),tint=((.20,.24,.12),.2)),
+   'sJ':dict(src='jacaranda_tree',node='',h=8.6,cell=.235,win=.50,trunk=1900,limb=3000,wood=(1,),br=(0,),leaf=(2,),tint=((.115,.215,.055),.45)),
    'sK':dict(src='tree_small_02',node='',h=6.8,cell=.17,win=.40,trunk=2000,limb=2200,wood=(2,),br=(0,),leaf=(1,),tint=((.12,.20,.06),.25))}
 def load(n,node):
     g=json.load(open(f'{R0}{n}/{n}.gltf'));B=[open(f"{R0}{n}/{b['uri']}",'rb').read() for b in g['buffers']];T={5126:'<f4',5125:'<u4',5123:'<u2',5121:'u1'};K={'VEC3':3,'VEC2':2,'SCALAR':1,'VEC4':4}
