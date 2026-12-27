@@ -91,7 +91,7 @@ export function carMaterial(lod,still){
       if(R==12){rc=vec3(.085,.0015,.002);mr.y=.09;}if(R==13)rc=vec3(.10,.002,.003);
       if(R==5){float rr=length(vObj.yz),an=atan(vObj.z,vObj.y),far=clamp(length(fwidth(vObj))*120.,0.,1.);float side=smoothstep(.45,.75,abs(oN.x));float gv=smoothstep(.36,.45,abs(fract(vObj.x/.048+.5)-.5)),sp=smoothstep(.84,.92,fract(an*13.+abs(vObj.x)*14.));vec3 td=vec3(.040,.039,.038)*(1.-.8*max(gv,sp*.7)*(1.-far));
        float h=(rr-uRimR)/max(.02,uTyH);float rb=.5+.5*sin(h*88.);vec3 sw=vec3(.0165)*(1.+.35*rb*(1.-far)*step(.62,h));if(uRimR>0.){float tx=texture2D(uTy,vec2(fract(an*sign(oN.x)*.31831+.5),clamp((h-.22)/.36,0.,1.))).r*step(.22,h)*step(h,.58);sw=mix(sw,vec3(.046),tx*.8);}rc=mix(td,sw,side);float du=fbm(vec2(an*5.,vObj.x*30.+rr*24.));rc=mix(rc,vec3(.062,.055,.046),(.12+.5*smoothstep(.45,.75,du))*uDirt*mix(.8,.45,side));mr.y=mix(.93,.72,side);}
-      if(R<=1&&uIn.w<.5&&abs(uLamp-1.)>.5&&uRimR<=0.&&vObj.y>.34&&abs(vObj.z)<1.75&&dot(oN,normalize(lampEye-vObj))<-.06){/* the back of a body panel, seen through a window: cloth and moulded trim, not paint */rc=vec3(.020,.0195,.019)*(.8+.4*h31(floor(vObj*620.)));mr=vec4(0.,.9,0.,0.);isP=0.;R=4;}
+      if(R<=1&&uIn.w<.5&&abs(uLamp-1.)>.5&&uRimR<=0.&&vObj.y>.34&&abs(vObj.z)<1.75&&dot(oN,normalize(lampEye-vObj))<-.06&&dot(lampEye-vObj,vec3(vObj.x,vObj.y-.6,vObj.z*.35))<0.){/* the back of a body panel, seen through a window: cloth and moulded trim, not paint */rc=vec3(.020,.0195,.019)*(.8+.4*h31(floor(vObj*620.)));mr=vec4(0.,.9,0.,0.);isP=0.;R=4;}
       if(uDirt>0.&&R<=4&&uRimR<=0.){float gd=smoothstep(.60,.12,vObj.y);float gn=fbm(vec2(vObj.z*3.1,vObj.y*7.)+vObj.x)*.65+fbm(vObj.zy*17.)*.45;float gr=clamp(gd*gn*1.5-.12,0.,1.)*uDirt;rc=mix(rc,vec3(.105,.092,.075),gr*.5);mr.y=mix(mr.y,.78,gr);mr.x*=1.-gr*.7;mr.z*=1.-gr*.8;}
       diffuseColor.rgb=rc;`)
      .replace('#include <roughnessmap_fragment>','float roughnessFactor=mr.y;')
@@ -150,7 +150,7 @@ export async function makeCar(id,spec,lod=0){
   {const q=tail(id,[d.g.body,d.g.glass]);if(q)body.add(q)}
   const dv=driver(id,[d.g.body,d.g.glass],spec);if(dv)body.add(dv);
   if(cab){cab.exterior(false);body.add(cab.group)}
-  const roll=(u,dirt)=>{const k=Math.max(0,Math.min(1,(Math.abs(u)-6)/9));wm.userData.u.uBlur.value=k*k*(3-2*k);for(const w of wheels)w.sr.visible=k>.02;mat.userData.u.uDirt.value=wm.userData.u.uDirt.value=dirt};const car={id,cab,roll,wm,group:g,body,wheels,mat,glass,data:d,spec,nd:0,
+  const roll=(u,dirt)=>{const k=Math.max(0,Math.min(1,(Math.abs(u)-6)/9));wm.userData.u.uBlur.value=k*k*(3-2*k);for(const w of wheels)w.sr.visible=k>.02;mat.userData.u.uDirt.value=wm.userData.u.uDirt.value=dirt};const car={id,cab,dv,roll,wm,group:g,body,wheels,mat,glass,data:d,spec,nd:0,
     // j: closing speed in m/s; (x,z): direction of the blow in car space
     dent(x,z,j){const l=Math.hypot(x,z)||1;x/=l;z/=l;const hx=(d.max[0]-d.min[0])/2,hz=(d.max[2]-d.min[2])/2,cz=(d.max[2]+d.min[2])/2,k=Math.min(hx/Math.max(.001,Math.abs(x)),hz/Math.max(.001,Math.abs(z)));const px=x*k*.96+(Math.abs(z)>.7?(Math.random()-.5)*hx:0),pz=z*k*.96+cz+(Math.abs(x)>.7?(Math.random()-.5)*hz*1.1:0),py=.42+Math.random()*.28;
       const D=dents.uDent.value,V=dents.uDir.value;let i=-1;for(let q=0;q<ND;q++)if(V[q].w>0&&Math.hypot(D[q].x-px,D[q].z-pz)<.45)i=q;if(i<0)i=car.nd++%ND;const s=Math.min(1,.3+j*.075),dp=Math.min(.24,.03+j*.017),o=V[i].w>0;

@@ -20,7 +20,7 @@ const C={
   map:{window:'glass',plastic:'trim',paint:'paint',full_black:'interior',silver:'chrome',rubber:'rubber','Material.001':'caliper',Material:'skip',lights:'head',glass:'skip',tex_shiny:'tail',logo:'skip',license:'plate',coat:'skip'},
   node:[[/Cylinder\.00\d_0/,'rim'],[/Cylinder\.00\d_1/,'disc'],[/bumper_front\.009/,'skip'],[/boot\.003/,'gloss'],[/bumper_front\.001_[02]/,'trim'],[/bumper_front\.003_0/,'trim'],[/bumper_front\.004_0/,'housing']],
   wheel:/Cylinder\.00/},
- concept:{name:'Khronos Concept',len:4.55,budget:[190e3,36e3],
+ concept:{name:'Khronos Concept',len:4.55,budget:[190e3,64e3],
   map:{Mechanical:'trim',Glass:'glass','':'trim','Interior 1':'interior','Interior 3 Carmine':'interior',Floormat:'interior',Hardware:'chrome','Interior 2':'interior',Dashboard:'interior',License:'plate','Paint 2 Carmine':'paint2','Paint 1 Carmine':'paint',Signallight:'gloss',Brakelight:'gloss',Headlight:'head',Mirror:'chrome',Brake:'caliper',Disc:'disc','Panel Sides':'interior',Tireside:'rubber',Tiretread:'rubber',Rim2:'chrome',Rim1:'rim'},
   node:[[/^Interior/,'interior']],cabin:/^Interior/,wheel:/Wheel|^$/,wheelMat:/Tire/},
 };
@@ -124,7 +124,7 @@ function pack(ms){// quantize & encode
 const WING={hyper:(a,b,m)=>m==='blinn70'||(m==='blinn61'&&a.y>.8&&b.z<-1.76),gtr:(a,b,m)=>b.z<-1.7&&((a.y>.95)||(/aiStandardSurface40/.test(m)&&a.y>.88)),rx7:(a,b,m)=>m==='Carbon_Fiber_Wing',falco:(a,b)=>(a.y>.86&&b.z<=-1.9)||(a.y>1.05&&b.z<-1.75),strale:null};
 const want=process.argv.slice(2);
 for(const id of want){let tris,cfg,wh;
- if(id==='falco'||id==='strale'){const s=strada(id==='falco'?1:2);tris=s.tris;cfg={name:id==='falco'?'Verona Falco R':'Verona Strale 82',budget:[190e3,40e3]};wh=s.h}
+ if(id==='falco'||id==='strale'){const s=strada(id==='falco'?1:2);tris=s.tris;cfg={name:id==='falco'?'Verona Falco R':'Verona Strale 82',budget:[190e3,44e3]};wh=s.h}
  else{cfg=C[id];tris=bakeTris(await io.read(`cars/${id}.glb`),cfg)}
  const body=tris.filter(t=>!t.wheel),W=tris.filter(t=>t.wheel);
  const box=new T.Box3(),v=new T.Vector3();for(const t of body)if(t.role===0)for(let i=0;i<t.P.length;i+=3)box.expandByPoint(v.fromArray(t.P,i));for(const t of body)if(t.role!==0)for(let i=0;i<t.P.length;i+=30)box.expandByPoint(v.fromArray(t.P,i));
@@ -146,7 +146,7 @@ for(const id of want){let tris,cfg,wh;
   if(id==='p911'||id==='strale'){let n=0;for(const t of body)if(t.role!==10)n+=t.P.length;const P=new Float32Array(n);let o=0;for(const t of body)if(t.role!==10){P.set(t.P,o);o+=t.P.length}const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(P,3));const bv=new MeshBVH(g),ry=new T.Ray();const Up=(x,z)=>{ry.origin.set(x,3,z);ry.direction.set(0,-1,0);const h=bv.raycastFirst(ry,T.DoubleSide);return h?.point.y};wings.push(...wing(R,id==='p911'?{half:.74,z:-1.86,h:.25,chord:.27,posts:.40}:{half:.78,z:-1.86,h:.2,chord:.30,posts:.44,neck:false,paint:true,aoa:.1},Up))}
   for(const t of kit.filter(t=>t.wing))wings.push(t);kit=kit.filter(t=>!t.wing);console.log('wing',id,wings.reduce((a,t)=>a+t.P.length/9,0))}
  const files=[];for(const [lod,b] of cfg.budget.entries()){const g=body.filter(t=>t.role===10),nb=body.filter(t=>t.role!==10&&!(t.cabin&&lod===0));const wb=lod?9e3:26e3;
-  const B=join(build(nb,b),kit.length?build(kit,1e9):null),G=build(g,lod?1200:6000),Wm=build(wgeo,wb),K=cal.length?build(cal,lod?300:3000):null;
+  const fine=lod&&(id==='falco'||id==='strale');/* keep the window seals crisp on the rivals' lighter model */const B=join(fine?join(build(nb.filter(t=>t.role!==4),b),build(nb.filter(t=>t.role===4),16e3)):build(nb,b),kit.length?build(kit,1e9):null),G=build(g,lod?1200:6000),Wm=build(wgeo,wb),K=cal.length?build(cal,lod?300:3000):null;
   const bvh=bvhOf([B,G]),wbvh=bvhOf([Wm]);B.ao=ao2(B,bvh);G.ao=new Uint8Array(G.pos.length/3).fill(255);Wm.ao=ao(Wm,wbvh,[0,0,0]).map(a=>Math.min(255,a+20));if(K)K.ao=new Uint8Array(K.pos.length/3).fill(190);
   B.k='body';G.k='glass';Wm.k='wheel';const ms=[B,G,Wm];if(K){K.k='cal';ms.push(K)}if(wings.length){const w=build(wings,lod?1600:16e3);w.ao=ao(w,bvhOf([w,B]));w.k='wing';ms.push(w)}
   const p=pack(ms);const bb=new T.Box3().setFromArray(B.pos);const hdr=Buffer.from(JSON.stringify({id,name:cfg.name,wheels,min:bb.min.toArray(),max:bb.max.toArray(),m:p.head}));const pad=Buffer.alloc((4-hdr.length%4)%4,32);const h=Buffer.concat([hdr,pad]);const l=Buffer.alloc(4);l.writeUInt32LE(h.length);
