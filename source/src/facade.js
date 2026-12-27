@@ -4,16 +4,43 @@ import * as T from 'three';
 const ROWS={lax:[['#101114','#ffd9a0','','PALOMA COFFEE'],['#f3ead8','#a3281c','','SUNSET DINER'],['#7c1420','#ffe7c4','','EL ROSAL TACOS'],['#0e4f5c','#eafcff','','CORNER PHARMACY'],['#1c1530','#ff7ac0','','NEON LOUNGE'],['#e8a91c','#201400','','PIZZA BY THE SLICE'],['#f6f3ec','#1f4f8a','','VISTA SURF & SKATE'],['#23402a','#f3ecd8','','CANYON FLOWERS'],['#eceff1','#16202a','','OPTICAL'],['#c23a1c','#fff','','VINTAGE & RECORDS'],['#0f3a7a','#fff','','LIQUOR · MARKET'],['#2b2b2e','#e9e2d2','','BOOKS & MAPS']],tlv:[['#0f3d3a','#f6ead0','בית קפה הדקל','CAFE HADEKEL'],['#f4efe4','#1d1d1d','מאפיית הים','SEA BAKERY'],['#8c1d18','#fff','חומוס השכונה','HUMMUS'],['#113a7a','#fff','בית מרקחת','PHARMACY'],['#1b1b1d','#f2c14e','בר יין הגפן','WINE BAR'],['#e8b21c','#1c1402','פלאפל הזהב','FALAFEL'],['#f7f4ee','#a3243b','גלידה איטלקית','GELATO'],['#23402a','#f3ecd8','פרחים ועציצים','FLOWERS'],['#e9edf0','#16406e','אופטיקה','OPTICS'],['#2a2234','#f0d9ff','בגדים ונעליים','FASHION'],['#c9501a','#fff','מיצים טבעיים','FRESH JUICE'],['#24303c','#dfe9f2','ספרים','BOOKS']]};
 export function signRows(k){const L=ROWS[k],c=document.createElement('canvas');c.width=1024;c.height=1632;const x=c.getContext('2d');L.forEach(([b,f,t,e],i)=>{const y=1632-(i+1)*136;x.fillStyle=b;x.fillRect(0,y,1024,136);const g=x.createLinearGradient(0,y,0,y+136);g.addColorStop(0,'rgba(255,255,255,.14)');g.addColorStop(.25,'rgba(255,255,255,0)');g.addColorStop(1,'rgba(0,0,0,.22)');x.fillStyle=g;x.fillRect(0,y,1024,136);x.fillStyle=f;x.textBaseline='middle';x.direction='rtl';x.textAlign='right';x.font='800 86px "Arial Hebrew","Noto Sans Hebrew",Arial,sans-serif';if(t)x.fillText(t,984,y+72,600);else{x.direction='ltr';x.textAlign='center';x.font=(i%3===0?'700 84px Georgia,serif':i%3===1?'900 80px "Arial Black",Arial,sans-serif':'700 92px "Barlow Condensed","Arial Narrow",sans-serif');x.fillText(e,512,y+72,930);return}x.direction='ltr';x.textAlign='left';x.font='700 44px "Barlow Condensed","Arial Narrow",sans-serif';x.fillText(e,40,y+74,300)});const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;return t}
 // which photographed room goes with which sign, two choices each
-const RT=['15.,2.,13.,4.,17.,11.,15.,7.,4.,3.,14.,1.','14.,2.,12.,5.,11.,13.,2.,9.,8.,3.,15.,8.'];
+const RT=['12.,1.,10.,3.,13.,8.,12.,5.,3.,2.,11.,0.','11.,1.,9.,4.,8.,10.,1.,7.,6.,2.,12.,6.'];
 // r: metres to the viewer's right along the wall, y: metres above the pavement, rd: view ray (right, up, into the wall)
 export const DEEP=k=>`
 float gls;
-const float ROOMA[12]=float[12](${k==='tyo'?'0.,14.,6.,4.,11.,12.,0.,13.,1.,11.,15.,13.':RT[0]});const float ROOMB[12]=float[12](${k==='tyo'?'12.,2.,5.,5.,17.,0.,17.,12.,8.,12.,14.,0.':RT[1]});
+const float ROOMA[12]=float[12](${k==='tyo'?'0.,10.,5.,3.,7.,8.,0.,9.,1.,7.,11.,9.':RT[0]});const float ROOMB[12]=float[12](${k==='tyo'?'8.,2.,4.,4.,12.,0.,12.,8.,6.,8.,10.,0.':RT[1]});
+uniform highp sampler2DArray uShops;float pxm;
+const float DRESS[14]=float[14](${k==='tyo'?'0.,2.,0.,1.,1.,2.,2.,0.,0.,0.,0.,0.,1.,0.':'2.,0.,1.,1.,1.,2.,2.,1.,0.,0.,0.,0.,0.,1.'});
+vec3 rps(float layer,vec3 q,vec3 S,float eye,float flip){float k=4.4/(4.4+q.z);vec2 u=(vec2(S.x*.5,eye)+(q.xy-vec2(S.x*.5,eye))*k*1.05)/S.xy;if(flip>.5)u.x=1.-u.x;return textureLod(uShops,vec3(clamp(u,.003,.997),layer),max(0.,log2(pxm*k*1024./max(1.,S.x)*.95))).rgb;}
+vec3 gcol(float h){return h<.12?vec3(.55,.05,.04):h<.24?vec3(.05,.13,.34):h<.36?vec3(.62,.52,.34):h<.48?vec3(.05,.20,.13):h<.6?vec3(.70,.67,.60):h<.72?vec3(.60,.30,.04):h<.84?vec3(.06,.06,.07):vec3(.42,.16,.24);}
+// what stands in the window: plinth, goods on glass shelves, bottles and plants, or dressed figures. Drawn from formulas, so it stays sharp at any distance
+vec4 dress(vec2 q,float W,float kr,float kd,float sd,float aa){
+ float y=q.y-kr;if(q.x<.06||q.x>W-.06||y<0.)return vec4(0.);if(y<.09)return vec4(vec3(.62,.59,.54)*(.45+.5*smoothstep(0.,.09,y)),1.);y-=.09;
+ if(kd>1.5){float cw=.98,ci=floor(q.x/cw),r=hash2(vec2(ci*3.1,sd)),r2=fract(r*37.7),r3=fract(r*91.3);if(r<.26||(ci+1.)*cw>W)return vec4(0.);
+  float x=q.x-(ci+.5)*cw-(r3-.5)*.22,ax=abs(x+.015*sin(y*3.));vec3 c1=gcol(r2),c2=gcol(fract(r2*7.3)),c=vec3(.66,.64,.60);float hw=-1.,u=0.;bool dr=r3<.5;
+  if(y<.90){float lx=abs(x)-.082;if(dr&&y>.42){hw=mix(.235,.145,smoothstep(.42,.90,y));u=x/hw;c=c1;}else{hw=dr?mix(.032,.052,smoothstep(0.,.35,y)):mix(.055,.082,smoothstep(0.,.85,y));u=lx/hw;ax=abs(lx);c=dr?c:c2;if(y<.05){c=vec3(.03);hw+=.012;}}}
+  else if(y<1.44){hw=y<1.05?mix(.145,.125,smoothstep(.90,1.05,y)):y<1.34?mix(.125,.185,smoothstep(1.05,1.30,y)):mix(.185,.05,smoothstep(1.34,1.44,y));u=x/hw;c=c1;}
+  else if(y<1.50){hw=.044;u=x/hw;}else if(y<1.74){float e=(y-1.615)/.118;hw=.078*sqrt(max(0.,1.-e*e));u=x/max(hw,.01);}
+  float al=smoothstep(aa,-aa,ax-hw);float n=sqrt(max(0.,1.-u*u));vec3 o=c*(.35+.80*n)*(.82+.30*vnoise(vec2(x*46.,y*5.)+sd));
+  if(y>.80&&y<1.36){float t=(1.36-y)/.56,cx=mix(.185,.245,t),aw=mix(.044,.028,t),d=abs(abs(x)-cx)-aw,al2=smoothstep(aa,-aa,d);if(al2>0.&&ax>hw-.02){float v=(abs(x)-cx)/aw;o=mix(o,(t>.82?vec3(.66,.64,.60):c1*.85)*(.35+.8*sqrt(max(0.,1.-v*v))),al2);al=max(al,al2);}}
+  return vec4(o,al);}
+ float sh=kd<.5?.52:.40,lv=floor(y/sh),top=kd<.5?1.:3.;float yy=y-lv*sh;float reg=vnoise(vec2(q.x*.55+sd*13.,lv*3.));if(lv>=top)return vec4(0.);
+ if(reg<(kd<.5?.38:.42))return vec4(0.);float cw=kd<.5?.17:.24,ci=floor(q.x/cw),r=hash2(vec2(ci,lv*7.+sd)),r2=fract(r*31.3),r3=fract(r*77.1);
+ if(lv>0.&&yy<.016)return vec4(vec3(.50,.62,.60)*.8,.9);if(lv>0.)yy-=.016;float x=q.x-(ci+.5)*cw;if(r<.16)return vec4(0.);vec3 c=gcol(r2);float hw,ht,n=1.;
+ if(kd<.5){if(r<.62){ht=.30+.05*r3;float nk=smoothstep(.56,.72,yy/ht);hw=mix(.040,.014,nk);n=sqrt(max(0.,1.-x*x/hw/hw));c=r2<.4?vec3(.03,.075,.03):r2<.7?vec3(.16,.06,.015):vec3(.30,.36,.34);if(yy>.05&&yy<.05+ht*.34)c=vec3(.72,.67,.55)*(1.-.6*step(.3,r3)*step(abs(yy-.10),.012));if(yy>ht*.88)c=gcol(r3);}
+  else{float pt=.12;if(yy<pt){hw=.055+.12*yy*.2;ht=pt;c=vec3(.42,.17,.08);n=sqrt(max(0.,1.-x*x/hw/hw));}else{ht=.46;float a=atan(x,yy-pt+.02),rr=length(vec2(x,yy-pt));float lf=abs(fract(a*2.6+r)-.5);float al=step(rr,.16+.16*fract(sin(floor(a*2.6+r)*12.9+r*9.)*43.))*smoothstep(.46*rr/.3,.2*rr/.3,lf*.9);return vec4(mix(vec3(.02,.05,.015),vec3(.12,.20,.05),r3*.5+.5*vnoise(q*60.)),al);}}
+  float al=smoothstep(aa,-aa,max(abs(x)-hw,yy-ht));return vec4(c*(.30+.85*n)+.25*smoothstep(.12,.0,abs(x/hw+.45))*n,al);}
+ hw=.055+.05*r3;ht=.13+.17*r2;float d=max(abs(x)-hw,yy-ht);vec2 b=vec2(x/hw,yy/ht);
+ if(r<.40){c=c*(.80+.2*step(.5,fract(b.y*3.)));float ln=step(abs(b.x),.62);c=mix(c,vec3(.75,.72,.66),ln*step(.45,b.y)*step(b.y,.78));c=mix(c,vec3(.06),ln*step(.55,b.y)*step(b.y,.62)*step(b.x,.3));}
+ else if(r<.62){float n2=5.;float bi=floor((x+hw)/(2.*hw)*n2);c=gcol(hash2(vec2(bi,r*9.)));d=max(abs(x)-hw,yy-ht*(.78+.22*hash2(vec2(bi,r))));c*=.6+.5*step(.12,fract((x+hw)/(2.*hw)*n2));}
+ else if(r<.82){n=sqrt(max(0.,1.-b.x*b.x));c*=.3+.85*n;c=mix(c,vec3(.7,.66,.58)*(.3+.85*n),step(.28,b.y)*step(b.y,.6));}
+ else{float hd=abs(length(vec2(x,yy-ht))-hw*.55)-.006;d=min(d,yy>ht?hd:1.);c*=1.-.25*smoothstep(.0,.8,abs(b.x));c=mix(c,vec3(.75),step(length(b-vec2(0.,.55)),.26));}
+ return vec4(c*(.62+.5*b.y),smoothstep(aa,-aa,d));}
 vec2 boxT(vec2 p,vec2 v,vec2 S){return mix(-p/v,(S-p)/v,step(vec2(0.),v));}
 vec3 frameCol(float h){return h<.42?vec3(.035,.036,.04):h<.62?vec3(.50,.50,.48):h<.80?vec3(.17,.085,.04):h<.9?vec3(.03,.09,.07):vec3(.22,.05,.04);}
 vec3 shopf(sampler2D sgn,float r,float y,float H,float seed,vec3 rd,float dist,vec3 wc,inout vec3 emi,inout float ro){
  float t=5.0+.7*floor(hash1(seed*1.7+.3)*4.);float s=r/t,id=floor(s),x=(s-id)*t;float h=hash2(vec2(id*1.37,seed*2.1)),h2=fract(h*17.3),h3=fract(h*41.7),h4=fract(h*97.1);
- vec2 dx=vec2(dFdx(r),dFdx(y)),dy=vec2(dFdy(r),dFdy(y));float aa=max(length(dx),length(dy));vec3 v=vec3(rd.xy,max(rd.z,.08));
+ vec2 dx=vec2(dFdx(r),dFdx(y)),dy=vec2(dFdy(r),dFdy(y));float aa=max(length(dx),length(dy));pxm=max(min(length(dx),length(dy)),aa*.3);vec3 v=vec3(rd.xy,max(rd.z,.08));
  float P=.24,Ht=H-1.02;vec3 pier=mix(wc,vec3(dot(wc,vec3(.33))),${k==='tyo'?'.55':'.1'})*(.86+.1*step(.5,fract(y/.6)))*(1.-.5*jn(y/.6,.02));ro=.75;emi=vec3(0.);
  if(x<P||x>t-P)return pier*(1.-.35*smoothstep(.35,.0,y));
  vec3 fcol=frameCol(h2);
@@ -31,8 +58,9 @@ vec3 shopf(sampler2D sgn,float r,float y,float H,float seed,vec3 rd,float dist,v
  if(fr>.5){ro=.38;return fcol*(.8+.3*smoothstep(0.,Ht,g.y));}
  // the room: the photograph is hung on the walls of a box, so it opens up as the angle changes
  vec3 S=vec3(W,Ht,3.4),p=vec3(gx,g.y,0.);vec3 t3=mix(-p/v,(S-p)/v,step(vec3(0.),v));float tt=min(t3.x,min(t3.y,t3.z));vec3 q=p+v*tt;float d0=4.6,k1=d0/(d0+q.z);vec2 pv=vec2(W*.5,1.55)+(q.xy-vec2(W*.5,1.55))*k1*1.06;
- int rw=int(floor(h3*11.999));float idx=fract(h*5.3)<.6?ROOMA[rw]:ROOMB[rw];vec3 sh=rph(idx,q,vec3(W,Ht,3.4),1.55,step(.5,fract(h*9.1)));
+ int rw=int(floor(h3*11.999));float idx=fract(h*5.3)<.6?ROOMA[rw]:ROOMB[rw];vec3 sh=rps(idx,q,vec3(W,Ht,3.4),1.55,step(.5,fract(h*9.1)));
  float open_=step(.10,fract(h*23.1));vec3 col=sh*(.22+sh)*${k==='tyo'?'1.5':'1.05'}*mix(.10,1.,open_)*mix(1.,.8,smoothstep(1.5,3.4,q.z));
+ if(!door&&open_>.5&&dist<75.){vec2 gq=vec2(gx,g.y)+v.xy/v.z*.34;bool dz=gq.x>dX-.05&&gq.x<dX+dw+.05;if(!dz){vec4 gd=dress(gq,W,kr+.06,DRESS[int(idx)],h*91.,max(aa*.7,.002));col=mix(col,gd.rgb*${k==='tyo'?'1.15':'.62'},gd.a*smoothstep(75.,50.,dist));}}
  // posters taped inside the glass
  {float ph=fract(h*61.3);vec2 a=vec2(gx-W*(.12+.7*ph),g.y-1.25);if(!door&&ph<.75&&abs(a.x)<.21&&abs(a.y)<.3){vec3 pc=ph<.2?vec3(.75,.72,.64):ph<.4?vec3(.62,.12,.08):ph<.6?vec3(.07,.20,.38):vec3(.78,.55,.10);vec2 b=a/vec2(.21,.3);float inkk=step(abs(b.x),.78)*step(.35,fract(b.y*4.5))*step(b.y,.1)+step(length(b-vec2(0.,.5)),.32);pc=mix(pc,vec3(.9)-pc*.7,inkk*.75);emi=pc*${k==='tyo'?'.30':'.10'};ro=.5;return pc*.5;}}
  float F=pow(1.-clamp(rd.z,0.,1.),4.);gls=1.;emi=col*(1.-.5*F)+glz(normalize(vWN),vec2(id,floor(gx/1.45)),1.);ro=.07;return vec3(.012);}
