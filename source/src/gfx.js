@@ -34,7 +34,7 @@ export function patch(m,{key='',uniforms={},vpars='',vert='',vnorm='',fpars='',c
 const tl=new T.TextureLoader();export let ANISO=8;
 export function tex(n,{srgb=false,rep=true,aniso=ANISO,flip=true}={}){return new Promise((ok,no)=>tl.load('a/t/'+n+'.webp?v='+__V__,t=>{if(srgb)t.colorSpace=T.SRGBColorSpace;if(rep)t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=aniso;t.flipY=flip;t.needsUpdate=true;ok(t)},undefined,no))}
 export async function pbr(n){const [d,o,a]=await Promise.all([tex(n+'_diff',{srgb:true}),tex(n+'_nor'),tex(n+'_arm')]);return {d,n:o,a}}
-export async function img(n){const i=new Image();i.src='a/t/'+n+'.webp?v='+__V__;await i.decode();return i}
+export async function img(n){const i=new Image();/* decode() can be put off for half a minute while the page is not in front, so never wait for it once the file is here */const here=new Promise((ok,no)=>{i.onload=ok;i.onerror=()=>no(new Error('picture '+n))});i.src='a/t/'+n+'.webp?v='+__V__;await here;await Promise.race([i.decode().catch(()=>{}),new Promise(r=>setTimeout(r,250))]);return i}
 // slice a vertical strip into a texture array
 export async function arrayTex(name,layers,srgb,rep){const i=await img(name),w=i.width,h=i.height/layers;const c=document.createElement('canvas');c.width=w;c.height=i.height;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(i,0,0);const src=x.getImageData(0,0,w,i.height).data,d=new Uint8Array(w*h*4*layers);
   for(let l=0;l<layers;l++)for(let y=0;y<h;y++)d.set(src.subarray((l*h+h-1-y)*w*4,(l*h+h-y)*w*4),(l*h+y)*w*4);
