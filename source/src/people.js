@@ -2,7 +2,7 @@
 import * as T from 'three';import {patch,img} from './gfx.js';import {LOW} from './lod.js';import {MeshoptDecoder} from 'meshoptimizer/decoder';
 // how quickly each figure moves; negative means it comes in bursts (cheering, clapping, waving)
 const SPD=[.5,.55,.45,-4.6,.5,.7,.5,.55,-4.4,-8.5,-6.,.5,.4,.45,.35,.45,1.9,1.7,-3.4,.42,.38,-5.2,-6.4,-6.8];
-const LAYERS=37,S=512,NEAR=9.5,MID=30,FAR=150;let texA;const geos={};
+const LAYERS=37,S=512,NEAR=15,MID=42,FAR=170;let texA;const geos={};
 async function sheet(){if(texA)return texA;const [c,a]=await Promise.all([img('ppl_c'),img('ppl_a')]),n=LAYERS,d=new Uint8Array(S*S*4*n),cv=document.createElement('canvas');cv.width=cv.height=S;const x=cv.getContext('2d',{willReadFrequently:true});
   for(let l=0;l<n;l++){const sx=l%2*S,sy=(l>>1)*S,o=l*S*S*4;x.drawImage(c,sx,sy,S,S,0,0,S,S);d.set(x.getImageData(0,0,S,S).data,o);x.drawImage(a,sx,sy,S,S,0,0,S,S);const m=x.getImageData(0,0,S,S).data;for(let i=0;i<S*S;i++)d[o+i*4+3]=m[i*4]}
   const t=new T.DataArrayTexture(d,S,S,n);t.format=T.RGBAFormat;t.colorSpace=T.SRGBColorSpace;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true;return texA=t}
