@@ -1,5 +1,5 @@
 // One big, clean windscreen for the cars whose own bodywork boxed the driver in: slim pillars at the sides, the roof edge up out of the way.
-import * as T from 'three';import {patch} from './gfx.js';
+import * as T from 'three';import {patch,G as GG} from './gfx.js';import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 // anything above the dash line and ahead of the driver's shoulders goes; the inside mirror is kept and lifted to the top of the glass
 export const line=e=>e.y-.105;
 export function clear(group,eye,{lift=0,keep=.62,mt=.075}={}){group.updateMatrixWorld(true);const inv=group.matrixWorld.clone().invert(),y0=line(eye),v=new T.Vector3(),cuts=[],mb=new T.Box3();
@@ -24,3 +24,14 @@ export function windscreen(eye,{wb=.80,wt=.67,zb=.84,mirror=false,tint=0x17181a}
   for(const s of [1,-1]){add(sweep([V(s*wb,yb,Z+.02),V(s*(wb+.012),yb+.006,Z-.4),V(s*(wb+.012),yb+.012,Z-1.0),V(s*wb,yb+.02,Z-1.6)],.05,.034,30));add(sweep([V(s*wt,yt-.03,zt+.03),V(s*(wt+.03),yt-.02,zt-.4),V(s*(wt+.03),yt-.03,zt-1.2)],.035,.022,24));add(sweep([V(s*(wt+.03),yt,eye.z-.42),V(s*wb,yb,eye.z-.36)],.055,.02,8))}
   if(mirror){const a=V(mirror.c.x,mirror.top-.012,mirror.c.z),b=V(mirror.c.x,yt+.01,zt+.02);add(sweep([a,a.clone().lerp(b,.5).add(V(0,0,.012)),b],.013,.009,10),dark)}
   return G}
+
+// An inside mirror hung from the top edge of the glass. main.js finds it by its material name and aims it at the road behind.
+export function insideMirror(eye,x=0){const g=new T.Group(),y=eye.y+.205,z=eye.z+.44;const sh=new T.MeshStandardMaterial({color:0x08090a,roughness:.5});const add=(q,m)=>{const o=new T.Mesh(q,m);o.userData.keep=1;g.add(o);return o};
+  const face=new T.Group();face.position.set(x,y,z);face.rotation.order='YXZ';face.rotation.set(.10,Math.PI+(eye.x-x)*.5,0);g.add(face);const b=new T.Mesh(new RoundedBoxGeometry(.236,.060,.022,4,.011),sh);b.position.z=-.012;b.userData.keep=1;
+  const S=new T.Shape(),w=.110,h=.023,r=.017;S.moveTo(-w+r,-h);S.lineTo(w-r,-h);S.quadraticCurveTo(w,-h,w,-h+r);S.lineTo(w,h-r);S.quadraticCurveTo(w,h,w-r,h);S.lineTo(-w+r,h);S.quadraticCurveTo(-w,h,-w,h-r);S.lineTo(-w,-h+r);S.quadraticCurveTo(-w,-h,-w+r,-h);
+  const gm=new T.MeshStandardMaterial({color:0x202428,roughness:.05,metalness:1});gm.name='Mirror';patch(gm,{key:'mirr2',fpars:'uniform sampler2D uRear;uniform mat4 uRearM;uniform float uRearOn;uniform vec3 uMc[3];uniform vec4 uMn[3];',out:`vec3 rr0=reflect(normalize(vW-cameraPosition),normalize(uMn[0].xyz+(vW-uMc[0])*uMn[0].w));vec4 rq=uRearM*vec4(rr0,0.);vec2 ru=rq.xy/max(rq.w,1e-4)*.5+.5;vec2 re=min(ru,1.-ru);float rk=uRearOn*step(.001,rq.w)*smoothstep(-.02,.05,min(re.x,re.y));outgoingLight=mix(outgoingLight,texture2D(uRear,clamp(ru,.002,.998)).rgb*.86,rk);`});
+  const f=new T.Mesh(new T.ShapeGeometry(S),gm);f.position.z=.0006;f.userData.keep=1;face.add(b,f);
+  const stem=add(new T.CylinderGeometry(.008,.011,.085,10),sh);stem.position.set(x,y+.055,z+.024);stem.rotation.x=.35;return g}
+// A slim camera screen showing one side of the road behind; s: 1 driver's side, -1 the far side
+export function sideScreen(eye,pos,s,w=.19,h=.098){const b=new T.Group(),m=new T.ShaderMaterial({uniforms:{uRear:GG.uRear,uRearOn:GG.uRearOn,s:{value:s}},vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 v;uniform sampler2D uRear;uniform float uRearOn,s;void main(){vec2 u=vec2(s>0.?mix(.99,.43,v.x):mix(.57,.01,v.x),mix(.10,.92,v.y));vec3 c=texture2D(uRear,u).rgb*.92*uRearOn;vec2 e=min(v,1.-v);c*=smoothstep(0.,.03,e.x)*smoothstep(0.,.05,e.y);gl_FragColor=vec4(min(c,vec3(6.))+.004,1.);}'});
+  const c=new T.Mesh(new RoundedBoxGeometry(w+.02,h+.02,.018,4,.008),new T.MeshStandardMaterial({color:0x0a0b0d,roughness:.45,metalness:.3}));c.position.z=-.010;const f=new T.Mesh(new T.PlaneGeometry(w,h),m);f.position.z=.0004;b.add(c,f);for(const o of b.children)o.userData.keep=1;b.position.copy(pos);b.rotation.order='YXZ';b.rotation.y=Math.atan2(eye.x-pos.x,eye.z-pos.z);b.rotation.x=-Math.atan2(eye.y-pos.y,Math.hypot(eye.x-pos.x,eye.z-pos.z));return b}

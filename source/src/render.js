@@ -35,7 +35,7 @@ export class Renderer{
       const all=L.map(([m])=>[m,m.layers.mask,Math.max(1,(m.geometry.index?.count??m.geometry.attributes.position?.count??0)*(m.isInstancedMesh?m.count:1))]);this.composer.setPixelRatio(.25);
       try{let i=0;while(i<all.length){let c=0,j=i;while(j<all.length&&j-i<24&&(c===0||c+all[j][2]<1.2e6))c+=all[j++][2];for(let k=0;k<all.length;k++)all[k][0].layers.mask=k>=i&&k<j?all[k][1]:0;this.fc=1;this.lp=null;this.rear=o;this.frame(at,0,0);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);say?.(j/all.length);i=j;await new Promise(k=>setTimeout(k,0))}}
       finally{for(const [m,k] of all)m.layers.mask=k;this.rear=null;for(const [m,v] of cast)m.castShadow=v;this.resize()}}finally{back()}}
-  mirror(){const c=this.cam,m=this.mc,S=this.W.scene;c.updateMatrixWorld();const hide=[];S.traverse(o=>{if(o.visible&&o.userData.noRefl){o.visible=false;hide.push(o)}});
+  mirror(){const c=this.cam,m=this.mc,S=this.W.scene;c.updateMatrixWorld();const hide=[];S.traverseVisible(o=>{if(o.userData.noRefl){o.visible=false;hide.push(o)}});
     m.projectionMatrix.copy(c.projectionMatrix);const p=c.position.clone();p.y=-p.y;const f=new T.Vector3(0,0,-1).applyQuaternion(c.quaternion),u=new T.Vector3(0,1,0).applyQuaternion(c.quaternion);f.y=-f.y;u.y=-u.y;m.position.copy(p);m.up.copy(u);m.lookAt(p.clone().add(f));m.updateMatrixWorld();m.matrixWorldInverse.copy(m.matrixWorld).invert();
     G.uReflM.value.set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1).multiply(m.projectionMatrix).multiply(m.matrixWorldInverse);
     // oblique near plane at the road surface
