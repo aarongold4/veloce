@@ -22,4 +22,7 @@ export const C={
  juke:{src:'d0649b08',pick:g=>g[0]<2.8,len:4.135,map:M({paint:[0],trim:[1,5,12],lens:[2,9],chrome:[3],lamp:[4],glass:[6],amber:[8],red:[10,11],mirror:[13],rubber:[14],rim:[15],skip:[7]})},
  vitara:{src:'6c2f647e',belt:.69,len:4.175,map:{0:(c)=>c[0]>c[1]+.25?'paint':lum(c)>.45?'chrome':'gloss',1:c=>c[0]>.35&&c[1]<.3?'red':'lamp',2:wh,3:'trim',4:'glass'}},
  sentra:{src:'4e261bd2',len:4.62,map:M({chrome:[0,1],paint:[2],trim:[3],rubber:[4],rim:[5],red:[6],glass:[7]})},
- mini:{src:'1d4b375d',back:1,len:3.70,map:M({trim:[0,7,8,9,6],lens:[1],rim:[2],rubber:[3],paint:[4],glass:[5]})}};
+ mini:{src:'1d4b375d',back:1,len:3.70,map:M({trim:[0,7,8,9,6],lens:[1],rim:[2],rubber:[3],paint:[4],glass:[5]})},
+ ducato:{src:'8a651ad1',len:5.41,cabin:false,bud:[22000,8000,2200],wbud:[7000,1700,280],plate:[.47,.98],map:M({red:[0],amber:[1,6],lamp:[2,7],chrome:[3],trim:[4,8,9,11],glass:[5],paint:[10],rim:[12,15],rubber:[13],skip:[14],mirror:[16,17]})},
+ gvan:{src:'09d718c9',len:5.18,cabin:false,bud:[20000,7800,2100],plate:[.50,.62],mesh:M({skip:[5,7,18,22,23,25,27,31,36,37,38,48,49,51,52,55,34],chrome:[4,15,26,28,44],glass:[6,42,59],trim:[8,9,10,11,12,61,14,17,19,20,24,33,40,41,43,54,57,58,60],paint:[13,21,30,32,35,39,50,53,56],amber:[16],lens:[29],red:[45,46],lamp:[47]}),map:{0:wh}},
+ canter:{src:'2b58376d',len:5.9,back:1,belt:.42,cabin:false,bud:[24000,8600,2300],wbud:[6000,1700,300],plate:[.52,.70],seal:4,sealY:1.2,cab:[2.6,0,1.15],mesh:{...M({skip:[0,1],trim:[2,4,5,9,10,11],rubber:[3],paint:[6],rim:[8],box:[12]}),7:(c,L)=>{const x=(L[0]+L[3]+L[6])/3,y=(L[1]+L[4]+L[7])/3;return x<-3?'red':y>2?'amber':x>3?(y>.95?'amber':'lens'):'amber'}}}};

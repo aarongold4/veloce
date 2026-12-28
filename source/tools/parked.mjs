@@ -2,7 +2,7 @@
 import {NodeIO} from '@gltf-transform/core';import {ALL_EXTENSIONS} from '@gltf-transform/extensions';import {MeshoptDecoder,MeshoptEncoder,MeshoptSimplifier as S} from 'meshoptimizer';import draco3d from 'draco3dgltf';import sharp from 'sharp';import fs from 'fs';import {execFileSync} from 'child_process';import * as T from 'three';import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 await MeshoptEncoder.ready;await S.ready;const PF=['Prune','Permissive'];
 const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.decoder':MeshoptDecoder,'draco3d.decoder':await draco3d.createDecoderModule()});
-const R={paint:0,trim:1,chrome:2,rubber:3,rim:4,glass:5,lens:6,red:7,amber:8,plate:9,gloss:10,mirror:11,lamp:12,skip:99};
+const R={paint:0,trim:1,chrome:2,rubber:3,rim:4,glass:5,lens:6,red:7,amber:8,plate:9,gloss:10,mirror:11,lamp:12,box:13,skip:99};
 const lum=c=>c[0]*.3+c[1]*.59+c[2]*.11,sat=c=>Math.max(...c)-Math.min(...c);
 const wh=c=>lum(c)<.16?'rubber':'rim';
 import {C} from './parked_cfg.mjs';
@@ -10,22 +10,27 @@ async function build(id,c){
  const d=await io.read(`/tmp/dl/obj/glb/${c.src}.glb`),mats=d.getRoot().listMaterials(),tx=new Map();
  for(const m of mats){const t=m.getBaseColorTexture();if(t&&!tx.has(t)){const im=await sharp(t.getImage()).removeAlpha().raw().toBuffer({resolveWithObject:true});tx.set(t,{d:im.data,w:im.info.width,h:im.info.height,c:im.info.channels})}}
  const P=[],N=[],Q=[],K=[];// position, normal, colour, role — three corners each
- const s=d.getRoot().getDefaultScene()||d.getRoot().listScenes()[0],v=new T.Vector3();
+ const s=d.getRoot().getDefaultScene()||d.getRoot().listScenes()[0],v=new T.Vector3();let pi=-1;const seal=[],col0=Q;
  s.traverse(n=>{const me=n.getMesh();if(!me)return;const M=new T.Matrix4().fromArray(n.getWorldMatrix()),NM=new T.Matrix3().getNormalMatrix(M),flip=M.determinant()<0;
-  for(const p of me.listPrimitives()){const mt=p.getMaterial(),mi=mats.indexOf(mt);let role=c.map[mi]??'trim';if(role==='skip')continue;const f=mt?.getBaseColorFactor()??[1,1,1,1],tex=tx.get(mt?.getBaseColorTexture()),A=p.getAttribute('POSITION'),B=p.getAttribute('NORMAL'),U=p.getAttribute('TEXCOORD_0'),V=p.getAttribute('COLOR_0'),I=p.getIndices(),nI=I?I.getCount():A.getCount();if(p.getMode()!==4)continue;const e=[],q=[],lin=x=>x<=.0031308?x*12.92:1.055*x**(1/2.4)-.055;
+  for(const p of me.listPrimitives()){const mt=p.getMaterial(),mi=mats.indexOf(mt);pi++;let role=c.mesh?.[pi]??c.map?.[mi]??'trim';if(role==='skip')continue;const f=mt?.getBaseColorFactor()??[1,1,1,1],tex=tx.get(mt?.getBaseColorTexture()),A=p.getAttribute('POSITION'),B=p.getAttribute('NORMAL'),U=p.getAttribute('TEXCOORD_0'),V=p.getAttribute('COLOR_0'),I=p.getIndices(),nI=I?I.getCount():A.getCount();if(p.getMode()!==4)continue;const e=[],q=[],lin=x=>x<=.0031308?x*12.92:1.055*x**(1/2.4)-.055;
    for(let i=0;i+2<nI;i+=3){const k=[0,1,2].map(j=>I?I.getScalar(i+j):i+j);if(flip)k.reverse();const col=[0,0,0],cs=[];
     if(tex&&U){const uv=k.map(j=>U.getElement(j,[]));for(let j=0;j<3;j++){let a=[0,0,0];for(const w of [.6,.8]){let u=0,t=0;for(let l=0;l<3;l++){const g=l===j?w:(1-w)/2;u+=uv[l][0]*g;t+=uv[l][1]*g}u-=Math.floor(u);t-=Math.floor(t);const o=(Math.min(tex.h-1,t*tex.h|0)*tex.w+Math.min(tex.w-1,u*tex.w|0))*tex.c;for(let l=0;l<3;l++)a[l]+=tex.d[o+l]/510}cs.push(a.map((x,l)=>x*lin(f[l])))}}
     else for(let j=0;j<3;j++){let a=f.slice(0,3).map(lin);if(V){V.getElement(k[j],q);a=q.slice(0,3).map(lin)}cs.push(a)}
     for(const a of cs)for(let l=0;l<3;l++)col[l]+=a[l]/3;
     const L=[];for(const j of k){A.getElement(j,e);v.fromArray(e).applyMatrix4(M);L.push(v.x,v.y,v.z)}
-    const r=typeof role==='function'?role(col,L):role;if(r==='skip')continue;P.push(...L);
+    const r=typeof role==='function'?role(col,L):role;if(r==='skip')continue;if(pi===c.seal)seal.push(L);P.push(...L);
     for(const j of k){if(B){B.getElement(j,e);v.fromArray(e).applyMatrix3(NM).normalize()}else v.set(0,1,0);N.push(v.x,v.y,v.z)}for(const a of cs)Q.push(...a);K.push(R[r])}}});
+ // a truck that comes without glass: each window seal is a closed loop, so lay a pane across it
+ if(seal.length){const id=new Map(),par=[],f=a=>{while(par[a]!==a)a=par[a]=par[par[a]];return a},V=[];const at=q=>{const k=q.map(x=>Math.round(x*400)).join();let o=id.get(k);if(o===undefined){o=par.length;par.push(o);id.set(k,o);V.push(q)}return o};for(const L of seal){const a=[0,3,6].map(j=>at(L.slice(j,j+3)));par[f(a[1])]=f(a[0]);par[f(a[2])]=f(a[0])}const g=new Map();V.forEach((q,i)=>{const k=f(i);(g.get(k)||g.set(k,[]).get(k)).push(q)});
+  for(const Q of g.values()){const lo=[0,1,2].map(k=>Math.min(...Q.map(q=>q[k]))),hi=[0,1,2].map(k=>Math.max(...Q.map(q=>q[k]))),sz=hi.map((x,k)=>x-lo[k]),big=[...sz].sort((a,b)=>b-a);if(big[1]<.2||(lo[1]+hi[1])/2<c.sealY||sz[1]>1.2)continue;const C=[0,1,2].map(k=>Q.reduce((a,q)=>a+q[k],0)/Q.length);const flat=sz.indexOf(Math.min(...sz)),U=flat===0?[2,1]:flat===2?[0,1]:[2,1],bins=48,ring=Array(bins).fill(null);for(const q of Q){const a=Math.atan2(q[U[1]]-C[U[1]],q[U[0]]-C[U[0]]),b=Math.floor((a/6.28319+.5)*bins)%bins,d=Math.hypot(q[U[1]]-C[U[1]],q[U[0]]-C[U[0]]);if(!ring[b]||d<ring[b][3])ring[b]=[...q,d]}
+   const R=ring.filter(Boolean);console.log('pane',Q.length,sz.map(x=>x.toFixed(2)).join(),R.length);if(R.length<8)continue;const nn=new T.Vector3();for(let i=0;i<R.length;i++){const a=R[i],b=R[(i+1)%R.length];const e=new T.Vector3(a[0]-C[0],a[1]-C[1],a[2]-C[2]).cross(new T.Vector3(b[0]-C[0],b[1]-C[1],b[2]-C[2]));nn.add(e)}nn.normalize();const out=new T.Vector3(C[0]-c.cab[0],0,C[2]-c.cab[2]),fl=nn.dot(out)<0;if(fl)nn.negate();
+   for(let i=0;i<R.length;i++){let a=R[i],b=R[(i+1)%R.length];if(fl)[a,b]=[b,a];P.push(...C,a[0],a[1],a[2],b[0],b[1],b[2]);for(let j=0;j<3;j++){N.push(nn.x,nn.y,nn.z);col0.push(.5,.5,.5)}K.push(5)}}}
  let n=K.length;const src=n;
  // pick one car out of a scene that holds several
  let keep=new Uint8Array(n).fill(1);if(c.pick)for(let i=0;i<n;i++)keep[i]=c.pick([0,1,2].map(k=>(P[i*9+k]+P[i*9+3+k]+P[i*9+6+k])/3))?1:0;
  // size and direction from body and wheels: nose to +z, wheels on the ground, real length
  const mm=[[1e9,-1e9],[1e9,-1e9],[1e9,-1e9]],bb=(f)=>{const m=[[1e9,-1e9],[1e9,-1e9],[1e9,-1e9]];for(let i=0;i<n;i++)if(keep[i]&&f(i))for(let j=0;j<3;j++)for(let k=0;k<3;k++){const x=P[i*9+j*3+k];if(x<m[k][0])m[k][0]=x;if(x>m[k][1])m[k][1]=x}return m};
- const b=bb(i=>K[i]===0||K[i]===1&&!c.noTrimBox||K[i]===10),w0=bb(i=>K[i]===3),w=w0[1][0]<1e8?w0:bb(()=>1);let ax=c.yaw??((b[0][1]-b[0][0])>(b[2][1]-b[2][0])?90:0);if(c.back)ax+=180;
+ const b=bb(i=>K[i]===0||K[i]===13||K[i]===1&&!c.noTrimBox||K[i]===10),w0=bb(i=>K[i]===3),w=w0[1][0]<1e8?w0:bb(()=>1);let ax=c.yaw??((b[0][1]-b[0][0])>(b[2][1]-b[2][0])?90:0);if(c.back)ax+=180;
  const len=Math.max(b[0][1]-b[0][0],b[2][1]-b[2][0]),k=c.len/len,cx=(b[0][0]+b[0][1])/2,cz=(b[2][0]+b[2][1])/2,rot=new T.Matrix4().makeRotationY(ax*Math.PI/180).multiply(new T.Matrix4().makeScale(k,k,k)).multiply(new T.Matrix4().makeTranslation(-cx,-w[1][0],-cz)),rn=new T.Matrix3().getNormalMatrix(rot);
  for(let i=0;i<n*3;i++){v.set(P[i*3],P[i*3+1],P[i*3+2]).applyMatrix4(rot);P[i*3]=v.x;P[i*3+1]=v.y;P[i*3+2]=v.z;v.set(N[i*3],N[i*3+1],N[i*3+2]).applyMatrix3(rn).normalize();N[i*3]=v.x;N[i*3+1]=v.y;N[i*3+2]=v.z}
  const H=(b[1][1]-w[1][0])*k,Wd=k*Math.min(b[0][1]-b[0][0],b[2][1]-b[2][0]);
@@ -52,7 +57,7 @@ async function build(id,c){
  const b0=simp(B0,bud[0],c.err??.004),b1=simp(b0,bud[1],.012,null,.5),b2=simp(b1,bud[2],.05,null,.25),q0=simp(W0,wb[0],.004,null,.2),q1=simp(q0,wb[1],.1,null,.15),q2=simp(q1,wb[2],.3,null,.05),o0=[...b0,...q0],o1=[...b1,...q1],o2=[...b2,...q2],g0=simp(ix[1],900,.02),g1=simp(g0,280,.03);
  // cabin: seats, dash and wheel, fitted to the window openings
  const add=(g,r,col)=>{g=g.index?g:g;const A=g.attributes.position,B=g.attributes.normal,o=vk.length;for(let i=0;i<A.count;i++){vp.push(A.getX(i),A.getY(i),A.getZ(i));vn.push(B.getX(i),B.getY(i),B.getZ(i));vc.push(...col);vk.push(r);va.push(.55)}return Array.from(g.index?g.index.array:[...Array(A.count).keys()],x=>x+o)};
- const c0=[],c1=[];if(!c.moto){let y0=9,zf=-9,zr=9,x1=0,zt=9;for(const i of g0)if(vk[i]===5&&vp[i*3+1]>H*.84)zt=Math.min(zt,vp[i*3+2]);for(const i of g0)if(vk[i]===5){y0=Math.min(y0,vp[i*3+1]);zf=Math.max(zf,vp[i*3+2]);zr=Math.min(zr,vp[i*3+2]);if(vp[i*3+1]>H*.8)x1=Math.max(x1,Math.abs(vp[i*3]))}
+ const c0=[],c1=[];if(!c.moto&&c.cabin!==false){let y0=9,zf=-9,zr=9,x1=0,zt=9;for(const i of g0)if(vk[i]===5&&vp[i*3+1]>H*.84)zt=Math.min(zt,vp[i*3+2]);for(const i of g0)if(vk[i]===5){y0=Math.min(y0,vp[i*3+1]);zf=Math.max(zf,vp[i*3+2]);zr=Math.min(zr,vp[i*3+2]);if(vp[i*3+1]>H*.8)x1=Math.max(x1,Math.abs(vp[i*3]))}
   const by=c.by??y0,W=x1*.5*.86,z1=zf-(c.seat??1.42),seats=c.seats??[0,-.86];const box=(w,h,l,r,x,y,z,rx=0,seg=2)=>{const g=seg?new RoundedBoxGeometry(w,h,l,seg,r):new T.BoxGeometry(w,h,l);g.rotateX(rx);g.translate(x,y,z);return g};const cl=c.seatCol??[.13,.125,.12],dk=[.075,.075,.08];
   for(const [L,sg] of [[c0,2],[c1,0]]){for(const dz of seats){const bench=dz<0,z=bench?Math.max(z1+dz,zt+.10):z1+dz;for(const x of [-W,W]){L.push(...add(box(bench?W*1.6:Math.min(.48,W*1.3),.60,.15,.06,x*(bench?.9:1),by-.12,z,-.20,sg),1,cl));L.push(...add(box(.25,.17,.10,.045,x,by+.285,z-.075,-.12,sg),1,cl))}}
    L.push(...add(box(W*3.1,.20,.50,.06,0,by-.075,zf-.52,.10,sg),1,dk));L.push(...add(box(W*3.2,.05,Math.max(.6,zf-zr-1.2),.02,0,by-.46,(zf+zr)/2-.1,0,0),1,[.05,.05,.05]))}
