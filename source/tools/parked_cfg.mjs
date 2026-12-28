@@ -8,7 +8,7 @@ export const C={
  tiguan:{src:'0a11d748',len:4.49,map:{...M({chrome:[3],trim:[1,2,0,8],paint:[4],red:[5],glass:[6],lamp:[7]}),9:wh}},
  eclass:{src:'119c5e10',bud:[24000,8000,1900],back:1,len:4.88,map:M({trim:[0,1,3,14],glass:[2],chrome:[4],lamp:[5],skip:[6,7,8,15],paint:[9],red:[10],lens:[11],rim:[12],rubber:[13]})},
  golf:{src:'8171332b',len:4.15,map:M({paint:[0,21,18],trim:[1,3,6,8,32,30,27,25],plate:[],chrome:[4,9,26],mirror:[7],red:[10,12,13,14],amber:[11,15,17],glass:[16,29],rubber:[19,20],lens:[22],rim:[23,24],skip:[2,5,28,31]})},
- micra:{src:'7b23a6f6',len:3.70,map:M({trim:[0,6,10,14,15],rim:[1],rubber:[2,3],paint:[4],glass:[5],lens:[7],red:[8],chrome:[9,11],amber:[12],skip:[13]})},
+ micra:{src:'7b23a6f6',bud:[17000,13500,3000],len:3.70,map:M({trim:[0,6,10,14,15],rim:[1],rubber:[2,3],paint:[4],glass:[5],lens:[7],red:[8],chrome:[9,11],amber:[12],skip:[13]})},
  mazda3:{src:'4a169a5d',len:4.47,map:M({trim:[13,20,22,24,3,4,9,8,23,16,17,18],rubber:[1,5],rim:[0,7,2,6],chrome:[15,14,21,25,29],paint:[19],lens:[27],red:[28],glass:[32],skip:[10,11,12,26,30,31]})},
  damas:{src:'70f8556e',len:3.49,seats:[0,-.95,-1.8],seat:1.15,map:M({rubber:[0],mirror:[1],red:[2,12],paint:[3],trim:[4,7,10,14,6],glass:[5],lamp:[13],gloss:[8],amber:[9],lens:[11],rim:[15]})},
  f500:{src:'c6d45b66',by:.80,len:2.97,seat:1.05,seats:[0,-.6],map:M({chrome:[0],rim:[1,10],rubber:[2],trim:[3,6],glass:[4],paint:[5],skip:[7],red:[8],amber:[9]})},
