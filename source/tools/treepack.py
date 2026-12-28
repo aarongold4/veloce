@@ -2,7 +2,7 @@
 import cv2,numpy as np,json
 Z=json.load(open('/tmp/ti/s.json'));O='/home/claude/veloce/a/t/'
 for n in Z:
-    S=512 if n in('tZ','tG','tF','tE','sO','sQ','sK','sJ','pA','pB','pC') else 384;fa=[];fn=[]
+    S=512 if n in('tZ','tG','tI','tV','tF','tE','sO','sQ','sK','sJ','pA','pB','pC') else 384;fa=[];fn=[]
     for v in range(8):
         a,nn,d=[cv2.imread(f'/tmp/ti/{n}_{v}{m}.png',-1).astype(np.float32)/255 for m in range(3)]
         w=(a[...,3]>.5).astype(np.float32);z=d[...,0]*w;ao=np.ones_like(w)
@@ -11,7 +11,7 @@ for n in Z:
         lin=(a[...,:3]**2.2)*ao[...,None]*w[...,None]
         def dn(x):return cv2.resize(x,(S,S),interpolation=cv2.INTER_AREA)
         W=dn(w);c=dn(lin)/np.maximum(W,1e-3)[...,None];q=dn(nn[...,:3]*w[...,None])/np.maximum(W,1e-3)[...,None]
-        al=np.clip(W*(1. if n[0] in 'ps' or n in('tF','tE','tH') else 1.25),0,1);sol=(W>.2).astype(np.float32)
+        al=np.clip(W*(1. if n[0] in 'ps' or n in('tF','tE','tH','tG','tZ','tI','tV') else 1.25),0,1);sol=(W>.2).astype(np.float32)
         def bleed(x):
             acc=x*sol[...,None];ww=sol.copy();o=acc.copy()
             for sg in(2,6,20,70):
