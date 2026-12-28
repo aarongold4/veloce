@@ -8,7 +8,7 @@ const CAR={
  hyper:{plate:[.515,'V EL 1020'],badge:[],gaps:[[[-.70,.622],[-.70,.425]],[[.70,.622],[.70,.425]]],refl:[[.80,.455,.13,.022]],pipes:[[.30,.350,.040]]},
  gtr:{plate:[.702,'V EL 0780'],badge:[],gaps:[],refl:[[.70,.545,.12,.018]]},
  rx7:{plate:[.545,'V EL 0520'],badge:[[-.44,.60,0,.046,'KAIDO']],gaps:[[[-.62,.652],[-.30,.652],[0,.652],[.30,.652],[.62,.652]]],refl:[[.66,.45,.12,.022]]},
- p911:{plate:[.47,'V EL 0911'],badge:[[0,.713,0,.036,'V  E  L  O  C  E']],gaps:[],refl:[]},
+ p911:{plate:[.47,'V EL 0450'],badge:[[0,.713,0,.036,'V  E  L  O  C  E']],gaps:[],refl:[]},
  concept:{plate:[.345,'GT 27 VE'],badge:[],gaps:[],refl:[]}};
 function sheet(txt,badges){const c=document.createElement('canvas');c.width=1024;c.height=512;const x=c.getContext('2d');
   // plate: pressed characters with a light and a shaded edge

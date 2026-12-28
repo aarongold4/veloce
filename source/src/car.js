@@ -5,9 +5,9 @@ import {FINISH,liveryTexture} from './paint.js';import {G as GG,patch,tex} from 
 
 export const CARS=[
   {id:'hyper',name:'Hyperconcept',tag:'Mid-engine hypercar',hp:1020,mass:1340,top:372,grip:1.16,drive:'AWD',eng:'v10',idle:1100,red:9000,def:{color:'#0b5cff',finish:'pearl',livery:'none',accent:'#ff5a1f',rim:'#15171a',cal:'#ff5a1f'}},
-  {id:'gtr',name:'GT-R Widebody',tag:'Twin-turbo street racer',hp:780,mass:1620,top:338,grip:1.1,drive:'AWD',eng:'v6',idle:950,red:7600,def:{color:'#d9dde2',finish:'metallic',livery:'shards',accent:'#1546ff',rim:'#c9ccd1',cal:'#e11b22'}},
-  {id:'p911',name:'911 Carrera 4S',tag:'Flat-six all-rounder',hp:450,mass:1480,top:306,grip:1.07,drive:'AWD',eng:'f6',idle:900,red:7800,def:{color:'#0f3d2e',finish:'metallic',livery:'none',accent:'#e8c98a',rim:'#b9bcc2',cal:'#f0b400'}},
-  {id:'rx7',name:'RX-7 Tuned',tag:'Rotary drift weapon',hp:520,mass:1230,top:300,grip:1.0,drive:'RWD',eng:'rotary',idle:1200,red:9200,def:{color:'#d4141c',finish:'candy',livery:'kaido',accent:'#ffffff',rim:'#f2f2f2',cal:'#ffd400'}},
+  {id:'gtr',name:'Raijin R Widebody',tag:'Twin-turbo street racer',hp:780,mass:1620,top:338,grip:1.1,drive:'AWD',eng:'v6',idle:950,red:7600,def:{color:'#d9dde2',finish:'metallic',livery:'shards',accent:'#1546ff',rim:'#c9ccd1',cal:'#e11b22'}},
+  {id:'p911',name:'Kessler 4S',tag:'Flat-six all-rounder',hp:450,mass:1480,top:306,grip:1.07,drive:'AWD',eng:'f6',idle:900,red:7800,def:{color:'#0f3d2e',finish:'metallic',livery:'none',accent:'#e8c98a',rim:'#b9bcc2',cal:'#f0b400'}},
+  {id:'rx7',name:'Tsubame RS',tag:'Rotary drift weapon',hp:520,mass:1230,top:300,grip:1.0,drive:'RWD',eng:'rotary',idle:1200,red:9200,def:{color:'#d4141c',finish:'candy',livery:'kaido',accent:'#ffffff',rim:'#f2f2f2',cal:'#ffd400'}},
   {id:'falco',name:'Verona Falco R',tag:'Naturally aspirated V10',hp:702,mass:1430,top:335,grip:1.14,drive:'RWD',eng:'v10',idle:1000,red:8850,def:{color:'#e8480c',finish:'metallic',livery:'none',accent:'#101114',rim:'#1b1c1f',cal:'#ffd400'}},
   {id:'strale',name:'Verona Strale 82',tag:'Analogue 80s wedge',hp:362,mass:1150,top:278,grip:.98,drive:'RWD',eng:'v6',idle:900,red:7200,def:{color:'#f4efe4',finish:'gloss',livery:'riviera',accent:'#e4572e',rim:'#c9a45c',cal:'#c01818'}},
   {id:'concept',name:'Concept GT',tag:'Hybrid prototype, centre seat',hp:860,mass:1510,top:345,grip:1.12,drive:'AWD',eng:'ev',idle:700,red:11000,def:{color:'#76838f',finish:'metallic',livery:'none',accent:'#08090a',rim:'#9a7440',cal:'#c01818'}},
