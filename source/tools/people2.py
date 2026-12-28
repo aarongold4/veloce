@@ -67,7 +67,7 @@ def asset(p):
     if p not in Asset.C:Asset.C[p]=Asset(glob.glob(M+p+'/*.mhclo')[0])
     return Asset.C[p]
 def facenorm(X,t):return normals(X,t)
-CURL=dict(stand=.36,phone=.85,hips=.30,cheer=.16,clap=.12,cross=.40,point=.30,wave=.10,lean=.55,pocket=.45,talk=.28,drink=.95,flag=1.15,fist=1.35)
+CURL=dict(stand=.36,phone=.85,hips=.30,cheer=.16,clap=.12,cross=.40,point=.30,wave=.10,lean=.55,pocket=.45,talk=.28,drink=.95,flag=1.15,fist=1.35,walk=.42,sitphone=.85,sittalk=.30,sitrest=.22)
 def fingers(X):
     """axes for bending every finger towards its palm, in the rest pose"""
     J={k:X[v].mean(0) for k,v in SK['joints'].items()};h=lambda b:J[SK['bones'][b]['head']];o={}
@@ -180,7 +180,7 @@ def make(nm,race,sex,age,wt,pz,cl,sh,hr,brow,ex,st,skins,cap=0):
     fin=lambda s_:WM[:,[i for i,q in enumerate(order) if (q.startswith('finger') or q.startswith('metac')) and (not s_ or q.endswith('.'+s_))]].sum(1)>.6
     def prop(pa_,pb_,f_,uv_,kind):
         n=len(pa_);parts.append(dict(a=np.array(pa_,float),b=np.array(pb_,float),N=normals(np.array(pa_,float),np.array(f_)),f=np.array(f_),uv=np.array(uv_,float),kind=kind,layer=0,near=999,mid=300,ao=np.ones(n),W=np.zeros((n,len(order)))))
-    if A=='phone':
+    if A in('phone','sitphone'):
         hv=fin('');bx_=np.array([[x,y,z] for x in(-.72,.72) for y in(-.36,.36) for z in(-.045,.045)]);bt=np.array([[0,1,3],[0,3,2],[4,6,7],[4,7,5],[0,4,5],[0,5,1],[2,3,7],[2,7,6],[0,2,6],[0,6,4],[1,5,7],[1,7,3]]);bt=np.array([t for t in bt]);P_=[];Q_=[];F_=[];U_=[]
         for t in bt:P_+=[bx_[i] for i in t];F_.append([len(P_)-3,len(P_)-2,len(P_)-1]);back=(bx_[t][:,2]<0).all();U_.append([[.9 if back else .1,.5]]*3)
         prop(np.array(P_)+pa[:len(X)][hv].mean(0)+[0,.28,.12],np.array(P_)+pb[:len(X)][hv].mean(0)+[0,.28,.12],F_,U_,8)
@@ -228,6 +228,10 @@ if WORLD=='tyo':
     alt={'short02':'short01','afro01':'short01','bob02':'bob01','ponytail01':'bob01'}
     S=[s_[:8]+('short04',)+s_[9:] if s_[0]=='m9' else s_ for s_ in S]
     S=[(s_[0],s_[1] if s_[0] in('m1','f3') else asn)+s_[2:8]+(alt.get(s_[8],s_[8]) if s_[0] not in('m1','f3') else s_[8],)+s_[9:12]+((s_[12] if s_[0] in('m1','f3') else (AF if s_[2]=='female' else AM)),)+s_[13:] for s_ in S]
+if WORLD=='park':# out for a stroll: walkers first, then the ones on the benches
+    S=[('w1',asn,'male','young','average','walk',C(3),'shoes05','short01','eyebrow004','calm',.2,AM),('w2',asn,'female','young','average','walk',J1,'shoes05','bob01','eyebrow001','smile',.2,AF),
+     ('w3',asn,'male','old','average','walk',C(5),'shoes01','short04','eyebrow001','calm',.2,AM,1),('w4',asn,'female','young','min','walk',J2,'shoes06','long01','eyebrow001','calm',.2,AF),('w5',asn,'male','young','average','walk',MS,'shoes01','short01','eyebrow004','calm',.2,AM),
+     ('s1',asn,'male','young','average','sitphone',C(4),'shoes06','short01','eyebrow004','calm',.3,AM),('s2',asn,'female','young','average','sittalk',J1,'shoes05','long01','eyebrow001','talk',.3,AF),('s3',asn,'male','old','average','sitrest',C(3),'shoes01','short04','eyebrow001','smile',.3,AM),('s4',asn,'female','young','min','sitphone',J2,'shoes06','bob01','eyebrow001','smile',.3,AF)]
 only=sys.argv[2].split(',') if len(sys.argv)>2 else None
 if __name__=='__main__':
     import os;O=f'/tmp/ppl_{WORLD}';os.system(f'rm -rf {O};mkdir -p {O}');idx=[]
@@ -237,5 +241,6 @@ if __name__=='__main__':
         for j,p in enumerate(r['parts']):
             if not len(p['f']):continue
             fl=np.c_[p['a'],p['b'],p['n'],p['uv'],p['ao'],p['hd']].astype('<f4');fl.tofile(f"{O}/{r['n']}_{j}.v");p['f'].astype('<u4').tofile(f"{O}/{r['n']}_{j}.i");ps.append(dict(j=j,kind=p['kind'],layer=p['layer'],near=p['near'],mid=p['mid'],v=len(fl),t=len(p['f'])))
+        ft=[p for p in r['parts'] if p['kind']==3][0];print('foot z',[round(float(ft[q][ft[q][:,0]*w_>0][:,2].mean()),3) for q in 'ab' for w_ in(1,-1)],'hip/low',[round(float(p['a'][(p['a'][:,2]<.05)][:,1].min()),3) for p in r['parts'] if p['kind']==1])
         idx.append(dict(n=r['n'],hd=r['hd'],top=r['top'],skins=r['skins'],parts=ps));print(r['n'],round(r['top'],2),'tris',sum(p['t'] for p in ps),flush=True)
     json.dump(idx,open(O+'/idx.json','w'))
