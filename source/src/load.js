@@ -8,7 +8,7 @@ export function offload(job,a,plain){if(!ok)return Promise.resolve().then(plain)
   const q=pool.reduce((a,b)=>b.busy<a.busy?b:a);if(q.busy>=1e8)return Promise.resolve().then(plain);q.busy++;
   return new Promise((y,x)=>{const id=++n;wait.set(id,[y,x,q]);q.w.postMessage({id,job,a})}).catch(()=>plain())}
 // Large data files are stored gzipped where that pays; the first two bytes say so.
-export async function grab(u){const r=await fetch(u);if(!r.ok)throw new Error('file '+u);const b=await r.arrayBuffer(),h=new Uint8Array(b,0,2);if(h[0]!==31||h[1]!==139)return {arrayBuffer:()=>b};return {arrayBuffer:()=>new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()}}
+export async function grab(u){const r=await fetch(u);if(!r.ok)throw new Error('file '+u);const b=await r.arrayBuffer(),h=new Uint8Array(b,0,2);if(h[0]!==31||h[1]!==139)return {arrayBuffer:()=>b};if(typeof DecompressionStream!=='function'){const o=(await import('three/addons/libs/fflate.module.js')).gunzipSync(new Uint8Array(b));return {arrayBuffer:()=>o.buffer.slice(o.byteOffset,o.byteOffset+o.byteLength)}}return {arrayBuffer:()=>new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()}}
 export const file=n=>'a/'+n+(__BIN__&&n.endsWith('.webp')?'.bin':'')+'?v='+__V__;
 // Starts bringing in what a track needs while the menu is still open, a few files at a time; `now` opens the tap once the race is started.
 let list=[],on=0,want=4;const had=new Set();
