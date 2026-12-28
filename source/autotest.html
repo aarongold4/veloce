@@ -1,0 +1,11 @@
+<body style="margin:0;background:#888"><script type="module">
+import * as T from 'three';import {HDRLoader} from 'three/addons/loaders/HDRLoader.js';import {autos} from './src/autos.js';import {G} from './src/gfx.js';
+const r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});document.body.append(r.domElement);r.toneMapping=T.ACESFilmicToneMapping;r.shadowMap.enabled=true;
+const s=new T.Scene();s.background=new T.Color(.45,.5,.56);const h=await new HDRLoader().loadAsync('a/t/env_ama.hdr');h.mapping=T.EquirectangularReflectionMapping;s.environment=h;s.environmentIntensity=.9;G.uFogA.value.set(.5,.55,.65);G.uFogB.value.set(.8,.7,.6);G.uFogD.value=0;
+const sun=new T.DirectionalLight(0xffe6c8,4);sun.position.set(6,9,8);s.add(sun);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-9,right:9,top:9,bottom:-9});
+const fl=new T.Mesh(new T.PlaneGeometry(80,80).rotateX(-Math.PI/2),new T.MeshStandardMaterial({color:0x55565a,roughness:.95}));fl.receiveShadow=true;s.add(fl);const base=[...s.children];
+const cols=['#6f1517','#e9e9e5','#23395a','#8b8f93','#1b1d20','#5b7f9f'];
+// one car from both ends (lod 0), and its two lighter versions
+window.show=async(id,ci=0,city='lax',lod=0,az=.6,W0=760,H0=470,D=8.6,el=.16)=>{r.setSize(W0,H0);for(const c of [...s.children])if(!base.includes(c))s.remove(c);const W={k:city,C:{night:0},scene:s};await autos(W,[[0,0,0,0,id,cols[ci]]]);for(const v of W.autoV){v.op.forEach((m,l)=>{m.q.count=m.q.visible=l===lod?1:0;m.q.visible=l===lod;m.q.instanceMatrix.array.set(v.M);m.q.instanceColor.array.set(v.K)});v.gl.forEach((m,l)=>{m.q.visible=l===lod;m.q.instanceMatrix.array.set(v.M);m.q.instanceColor.array.set(v.K)})}
+ const c=new T.PerspectiveCamera(32,W0/H0,.1,200);c.position.set(Math.sin(az)*Math.cos(el)*D,.7+Math.sin(el)*D,Math.cos(az)*Math.cos(el)*D);c.lookAt(0,.65,0);r.render(s,c);return r.domElement.toDataURL('image/jpeg',.9)};window.ready=1;
+</script>

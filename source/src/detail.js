@@ -176,7 +176,7 @@ export function settle(W){const S=W.scene,still=new T.Group(),areas=new Map(),re
 // everything back in the scene, for preparing or disposing of the whole place
 export function unfold(W){if(W.order){W.still.children=W.order;W.fresh=true}}
 let beat=0;
-export function lodUpdate(W,cam){if(!W.lod)return;W.crowd?.(cam);const p=cam.position,px=p.x,pz=p.z;if(!W.areas){for(const m of W.lod)lodOne(m,px,pz);return}
+export function lodUpdate(W,cam){if(!W.lod)return;W.crowd?.(cam);W.autos?.(cam);const p=cam.position,px=p.x,pz=p.z;if(!W.areas){for(const m of W.lod)lodOne(m,px,pz);return}
   for(const m of W.loose)lodOne(m,px,pz);const jump=W.fresh!==false||Math.hypot(W.lx-px,W.lz-pz)>12;W.lx=px;W.lz=pz;W.fresh=false;beat++;let ch=jump;
   for(let i=0;i<W.areas.length;i++){const g=W.areas[i],D=Math.hypot(g.cx-px,g.cz-pz)-g.cr;if(D>g.far){if(g.on||jump){g.on=false;ch=true;for(const m of g.L)m.visible=false}continue}
     // close by, every frame; further out the swaps are too small to see and can take turns
