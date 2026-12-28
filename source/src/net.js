@@ -22,7 +22,7 @@ export class Net{
   async signal(p,m){try{if(m.k==='relay'){if(!p.relay){p.relay=true;this.kick()}this.ready(p)}else if(m.k==='sdp'){const c=p.pc||this.rtc(p);if(this.host)c.ondatachannel=e=>this.wire(p,e.channel);await c.setRemoteDescription(m.d);for(const i of p.ice.splice(0))await c.addIceCandidate(i).catch(()=>{});if(this.host){await c.setLocalDescription();this.post(p.id,{k:'sdp',d:c.localDescription.toJSON()})}}else if(m.k==='ice'){if(p.pc?.remoteDescription)await p.pc.addIceCandidate(m.c).catch(()=>{});else p.ice.push(m.c)}}catch(e){console.warn('connection',e.message)}}
   take(p,m){if(!m||typeof m!=='object')return;p.seen=performance.now();if(m.k==='pi'){this.send(p.id,{k:'po',t:m.t,h:performance.now()},true);return}
     if(m.k==='po'){const n=performance.now(),r=n-m.t;if(!(r>=0&&Number.isFinite(m.h)))return;this.best*=1.02;if(r<=this.best){this.best=r;this.off=m.h+r/2-n}p.rtt=r;return}
-    if(m.k==='bye'){this.drop(p.id);return}this.on.msg(p.id,m)}
+    if(m.k==='bye'){this.drop(p.id);return}/* a message is proof enough that the way is open, even if this end has not been told so yet */if(!p.ok&&(p.relay||p.r?.readyState==='open'&&p.f?.readyState==='open'))this.ready(p);this.on.msg(p.id,m)}
   // until a round trip has been timed, any message stamped with the host's time will do
   hint(h){if(this.best>1e8&&Number.isFinite(h))this.off=h-performance.now()}
   drop(id){const p=this.p.get(id);if(!p)return;if(this.host)this.send(id,{k:'bye'});this.p.delete(id);setTimeout(()=>{try{p.pc?.close()}catch{}},400);if(!this.host)this.close(false);if(p.ok||!this.host)this.host?this.on.gone(id):this.on.lost()}

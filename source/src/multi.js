@@ -35,7 +35,9 @@ export function multi(H){const {S,CARS,TR,store}=H;let net=null,list=[],cfg=null
     racing=true;share();const m={k:'start',rid:++rid,cfg,grid};net.all(m);go(m)}
   function go(m){R={rid:m.rid,me:net.id,host:net.host,grid:m.grid,at:0,ready:false,fin:new Set(),wait:new Set(m.grid.filter(e=>!e.ai).map(e=>e.id)),late:performance.now()+90000};net.quick=true;lend();$('#net').hidden=true;H.race(R)}
   const share=()=>{if(net?.host){net.all({k:'lobby',l:list.filter(p=>p.on).map(({id,name,car})=>({id,name,car})),cfg,racing});draw()}};
-  function got(from,m){if(net.host){const p=list.find(p=>p.id===from);
+  // the first message can overtake the news that the connection is open, so either one signs a player in
+  const seat=id=>{let p=list.find(p=>p.id===id);if(!p){p={id,name:'',car:'falco',on:false};list.push(p)}return p};
+  function got(from,m){if(net.host){const p=m.k==='hi'?seat(from):list.find(p=>p.id===from);
       if(m.k==='hi'&&p){p.name=cleanName(m.name)||'Player '+from;let n=2;const b=p.name.slice(0,11);while(list.some(q=>q!==p&&q.on&&q.name===p.name))p.name=b+' '+n++;p.car=okCar(m.car);p.spec=cleanSpec(CARS.find(c=>c.id===p.car).def,m.spec);p.on=true;share();return}
       if(!R||m.rid!==R.rid)return;const e=entry(from);if(!e)return;
       if(m.k==='loaded'){R.wait.delete(from);if(R.at)net.send(from,{k:'go',rid:R.rid,at:R.at,h:net.now()});check()}
@@ -50,7 +52,7 @@ export function multi(H){const {S,CARS,TR,store}=H;let net=null,list=[],cfg=null
     else if(m.k==='hit'&&Array.isArray(m.h))M.onHit?.(m.n,m.h);else if(m.k==='done'&&Number.isFinite(m.t)){R.fin.add(m.n);M.onDone?.(m.n,m.t)}
     else if(m.k==='gone'){const e=R.grid[m.n];if(e){e.gone=true;M.onGone?.(e)}}
     else if(m.k==='back'){R=null;racing=false;net.quick=false;H.stop();showLobby()}}
-  const hooks={msg(f,m){try{got(f,m)}catch(e){console.error(e)}},open(id){if(net.host){if(!list.some(p=>p.id===id))list.push({id,name:'',car:'falco',on:false})}else{net.send('1',{k:'hi',...me()});note='';busy=false;draw()}},
+  const hooks={msg(f,m){try{got(f,m)}catch(e){console.error(e)}},open(id){if(net.host){seat(id);share()}else{net.send('1',{k:'hi',...me()});note='';busy=false;draw()}},
     gone(id){const e=entry(id);list=list.filter(p=>p.id!==id);if(e){e.gone=true;R.wait.delete(id);net.all({k:'gone',rid:R.rid,n:e.n});M.onGone?.(e);check()}share()},
     lost(){const was=R;net=null;racing=false;list=[];busy=false;if(was){R=null;/* the race goes on alone, still over the host's laps */M.onHostGone?.(was)}else give();note=was?'':'The host has left, so this race is closed.';if(!was){H.leaveGarage();draw();$('#net').hidden=false}}};
   async function make(){if(busy)return;busy=true;note='Opening a race';draw();const n=new Net(hooks);try{await n.make();net=n;rid=Math.random()*1e6|0;cfg=okCfg(store.get('net',{track:S.track,laps:S.laps,ai:1,diff:S.diff,eq:1}));list=[{id:'1',...me(),on:true}];lend();note=''}catch(e){note=e.message}busy=false;draw()}
