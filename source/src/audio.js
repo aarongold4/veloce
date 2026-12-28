@@ -1,6 +1,8 @@
 // Everything you hear: modelled engines, turbo, gearshifts, tyres, road, wind, rivals going past and the cabin around you.
-import {MOTORS,STEPS,render} from './engine.js';
+import {offload} from './load.js';import {MOTORS,STEPS,render} from './engine.js';
 const SR=32000,store=new Map();
+// the same loops made beside the page, all engines at once
+const made=new Map(),make=id=>{if(store.has(id))return;if(!made.has(id)){const m=MOTORS[id]||MOTORS.p911,go=l=>Promise.all(STEPS.map(s=>offload('engine',{m,rpm:s*m.red,load:l,sr:SR},()=>render(m,s*m.red,l,SR))));made.set(id,Promise.all([go(1),go(0)]).then(([on,off])=>{if(!store.has(id))store.set(id,{m,on,off})}))}return made.get(id)};
 const loops=id=>{if(!store.has(id)){const m=MOTORS[id]||MOTORS.p911;store.set(id,{m,on:STEPS.map(s=>render(m,s*m.red,1,SR)),off:STEPS.map(s=>render(m,s*m.red,0,SR))})}return store.get(id)};
 class Voice{
   constructor(c,id,dest,lite){this.c=c;this.id=id;const L=loops(id);this.m=L.m;this.out=c.createGain();this.out.gain.value=0;this.out.connect(dest);this.n=[];
@@ -25,7 +27,7 @@ export class Audio{
     const ns=(buf,type,f,q,to)=>{const s=c.createBufferSource();s.buffer=buf;s.loop=true;const g=G(0,to||this.m),b=F(type,f,q,g);s.connect(b);s.start(0,Math.random()*2);return {s,b,g}};
     this.wind=ns(this.n,'bandpass',420,.45);this.road=ns(this.br,'lowpass',240,.5);this.hiss=ns(this.n,'bandpass',2600,.5);this.sk=ns(this.cry,'lowpass',3200,.4);this.scr=ns(this.n,'bandpass',2100,1.1);this.trb=ns(this.n,'bandpass',3600,9,this.eb);this.wh=c.createOscillator();this.whg=G(0,this.eb);this.wh.type='sine';this.wh.connect(this.whg);this.wh.start();this.mo=c.createOscillator();this.mog=G(0,this.eb);this.mo.type='triangle';this.mo.connect(this.mog);this.mo.start();this.F=F;this.G=G}
   // rendered while the track loads, so nothing stutters later
-  async prepare(ids){for(const id of ids){loops(id);await new Promise(r=>setTimeout(r,0))}}
+  prepare(ids){return Promise.all(ids.map(make))}
   engine(id){if(!this.c)return;if(this.v?.id!==id){this.v?.stop();this.v=new Voice(this.c,id,this.eb)}for(const r of this.rv)r.v.stop();this.rv=[];this.boost=0;this.ls=0}
   burst(f,q,v,d,type='bandpass',to=this.eb,buf=this.n){const c=this.c,t=c.currentTime,s=c.createBufferSource(),g=this.G(0,to),b=this.F(type,f,q,g);s.buffer=buf;s.connect(b);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.004);g.gain.exponentialRampToValueAtTime(.0008,t+d);s.start(t,Math.random()*2);s.stop(t+d+.05)}
   set(o){if(!this.c||!this.v)return;const c=this.c,t=c.currentTime,S=(p,v,k=.05)=>p.setTargetAtTime(v,t,k),{rpm,th,sp,slip,scrape,wet,inside,cut,dt=.016}=o,m=this.v.m,rr=rpm/m.red;S(this.m.gain,this.on?.85:0);

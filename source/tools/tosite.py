@@ -1,7 +1,7 @@
 # Builds the game for the arcade site and copies it there. The arcade's host shrinks pictures over 1600 pixels, so all but the menu pictures are stored as .webp.bin.
 # Usage: from source/, python3 tools/tosite.py SITE_REPO [v1].
 # Copies the built game into the arcade site: python3 tosite.py SITE_REPO [v1]. Use a new version folder for every update, since files in it are stored for good.
-import sys,os,shutil,re,subprocess
+import sys,os,shutil,re,subprocess,gzip
 R=os.path.abspath(os.path.join(os.path.dirname(__file__),'..','..'));S=sys.argv[1];V=sys.argv[2] if len(sys.argv)>2 else 'v1';D=f'{S}/site/veloce';T=f'{D}/{V}'
 B='/tmp/veloce_site_build';shutil.rmtree(B,1);subprocess.run(['npx','vite','build'],cwd=f'{R}/source',env={**os.environ,'OUT':B,'BIN':'1'},check=True,stdout=subprocess.DEVNULL)
 for f in os.listdir(D):
@@ -11,6 +11,15 @@ shutil.copytree(f'{R}/a',f'{T}/a',dirs_exist_ok=True)
 for p,_,F in os.walk(f'{T}/a'):
     for f in F:
         if f.endswith('.webp') and not p.endswith('/ui'):os.rename(f'{p}/{f}',f'{p}/{f}.bin')
+# Data files that shrink by an eighth or more are stored gzipped under the same name; the game looks at the first two bytes (src/load.js, grab).
+saved=0
+for p,_,F in os.walk(f'{T}/a'):
+    for f in F:
+        q=f'{p}/{f}'
+        if f.endswith('.bin') and not f.endswith('.webp.bin') and os.path.getsize(q)>60000:
+            d=open(q,'rb').read();z=gzip.compress(d,9,mtime=0)
+            if len(z)<len(d)*.875:open(q,'wb').write(z);saved+=len(d)-len(z)
+print('data files compressed by',round(saved/1e6,1),'MB')
 shutil.copytree(f'{B}/js',f'{T}/js',ignore=lambda d,n:[x for x in n if x.endswith('.woff')])
 for f in('LICENSE','THREE-LICENSE.txt'):shutil.copy(f'{R}/{f}',T)
 shutil.copy(f'{B}/v.txt',T)

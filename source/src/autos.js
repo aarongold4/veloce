@@ -1,5 +1,5 @@
 // Parked cars: real everyday models (credits.html), drawn close up in full, further off in two lighter versions.
-import * as T from 'three';import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';import {patch} from './gfx.js';import {LOW} from './lod.js';
+import {grab} from './load.js';import * as T from 'three';import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';import {patch} from './gfx.js';import {LOW} from './lod.js';
 let ptx={};
 // registration plates the way each city issues them, sixteen numbers to a sheet
 function plates(c,kei){const key=c+(kei?1:0);if(ptx[key])return ptx[key];const cv=document.createElement('canvas');cv.width=1024;cv.height=1024;const x=cv.getContext('2d');let q=c.length*977+(kei?5:1);const R=()=>(q=(q*16807)%2147483647)/2147483647,D=n=>Array.from({length:n},()=>Math.floor(R()*10)).join(''),A=n=>Array.from({length:n},()=>'ABCDEFGHJKLMNPRSTUVWXYZ'[Math.floor(R()*23)]).join('');
@@ -21,7 +21,7 @@ function lettering(c){if(ltx[c])return ltx[c];const cv=document.createElement('c
 // where the lettering goes on each: back edge, front edge, bottom, top
 const SIDE={ducato:[-2.25,.15,1.02,1.86],gvan:[-2.15,-.35,.74,1.36],canter:[-2.65,1.0,.98,2.26]};
 const cache={};
-export async function autoGeo(id){return cache[id]??=(async()=>{await MeshoptDecoder.ready;const b=await(await fetch(`a/auto/${id}.bin?v=${__V__}`)).arrayBuffer(),hl=new Uint32Array(b,0,1)[0],h=JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,hl))),B=4+hl,n=h.v,V=new Uint8Array(n*16),N=h.l.reduce((a,l)=>a+l[1],0),ix=new Uint8Array(N*4);
+export async function autoGeo(id){return cache[id]??=(async()=>{await MeshoptDecoder.ready;const b=await(await grab(`a/auto/${id}.bin?v=${__V__}`)).arrayBuffer(),hl=new Uint32Array(b,0,1)[0],h=JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,hl))),B=4+hl,n=h.v,V=new Uint8Array(n*16),N=h.l.reduce((a,l)=>a+l[1],0),ix=new Uint8Array(N*4);
   MeshoptDecoder.decodeVertexBuffer(V,n,16,new Uint8Array(b,B+h.vb[0],h.vb[1]));MeshoptDecoder.decodeIndexBuffer(ix,N,4,new Uint8Array(b,B+h.ib[0],h.ib[1]));
   const I=new T.InterleavedBuffer(new Int16Array(V.buffer),8),A=new Int16Array(V.buffer),P=new Float32Array(n*3),Nn=new Int8Array(n*4),C=new Uint8Array(n*4),R=new Uint8Array(n*4),i8=new Int8Array(V.buffer);for(let i=0;i<n;i++){for(let k=0;k<3;k++){P[i*3+k]=A[i*8+k]/8192;Nn[i*4+k]=i8[i*16+8+k];C[i*4+k]=V[i*16+12+k]}C[i*4+3]=V[i*16+15];R[i*4]=V[i*16+6]}
   const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(P,3));g.setAttribute('normal',new T.BufferAttribute(Nn,4,true));g.setAttribute('ac',new T.BufferAttribute(C,4,true));g.setAttribute('ar',new T.BufferAttribute(R,4));g.setIndex(new T.BufferAttribute(new Uint32Array(ix.buffer),1));g.userData={h};return g})()}

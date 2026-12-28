@@ -1,5 +1,5 @@
 // Shared uniforms, material patching and atmosphere.
-import * as T from 'three';
+import * as T from 'three';import {file,offload} from './load.js';
 export const G={uTime:{value:0},uSun:{value:new T.Vector3(0,1,0)},uFogA:{value:new T.Color()},uFogB:{value:new T.Color()},uFogD:{value:.0008},uFogH:{value:.004},uWet:{value:0},uFar:{value:0},uNight:{value:0},uRefl:{value:null},uReflM:{value:new T.Matrix4()},uReflOn:{value:0},uRear:{value:null},uRearM:{value:new T.Matrix4()},uRearOn:{value:0},uMc:{value:[0,1,2].map(()=>new T.Vector3())},uMn:{value:[0,1,2].map(()=>new T.Vector4())},uRes:{value:new T.Vector2(1,1)},uRooms:{value:null}};
 const PARS=`uniform float uTime,uFogD,uFogH,uWet,uNight,uReflOn;uniform vec3 uSun,uFogA,uFogB;uniform vec2 uRes;varying vec3 vW;
 vec3 atmos(vec3 c,vec3 p){vec3 v=p-cameraPosition;float d=length(v);v/=d;float h=exp(-max(0.,p.y)*uFogH);float f=1.-exp(-d*uFogD*mix(.45,1.,h));float s=pow(max(0.,dot(v,uSun)),6.);return mix(c,mix(uFogA,uFogB,s),f);}
@@ -33,13 +33,19 @@ export function patch(m,{key='',uniforms={},vpars='',vert='',vnorm='',fpars='',c
   const ck=has?m.customProgramCacheKey():'';m.customProgramCacheKey=()=>ck+key;return m}
 // On hosts that shrink large pictures (which would ruin the maps and layered sheets kept in them) they are stored as .webp.bin and handed over whole.
 export const pic=__BIN__?async u=>{const r=await fetch(u.replace('.webp','.webp.bin'));if(!r.ok)throw new Error('picture '+u);return URL.createObjectURL(new Blob([await r.arrayBuffer()],{type:'image/webp'}))}:async u=>u;
-const tl=new T.TextureLoader();export let ANISO=8;
-export function tex(n,{srgb=false,rep=true,aniso=ANISO,flip=true}={}){return new Promise((ok,no)=>pic('a/t/'+n+'.webp?v='+__V__).then(u=>tl.load(u,t=>{if(__BIN__)URL.revokeObjectURL(u);if(srgb)t.colorSpace=T.SRGBColorSpace;if(rep)t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=aniso;t.flipY=flip;t.needsUpdate=true;ok(t)},undefined,no),no))}
+const tl=new T.TextureLoader();
+// Pictures are unpacked ahead of time on another thread where the browser does that faithfully; otherwise the first frame that shows one has to stop for it.
+const UA=navigator.userAgent,AHEAD=typeof createImageBitmap==='function'&&!(/^((?!chrome|android).)*safari/i.test(UA)&&+(UA.match(/Version\/(\d+)/)?.[1]||0)<17)&&+(UA.match(/Firefox\/(\d+)/)?.[1]||99)>=98;
+const ahead=async(n,t,flip)=>{const r=await fetch(file('t/'+n+'.webp'));if(!r.ok)throw new Error('picture '+n);const b=await createImageBitmap(await r.blob(),{imageOrientation:flip?'flipY':'none',premultiplyAlpha:'none',colorSpaceConversion:'none'});t.image=b;t.flipY=false;/* once it is on the graphics chip the unpacked copy only takes up memory */t.onUpdate=()=>{t.onUpdate=null;b.close()}};
+export let ANISO=8;
+export function tex(n,{srgb=false,rep=true,aniso=ANISO,flip=true}={}){if(AHEAD){const t=new T.Texture();return ahead(n,t,flip).then(()=>{if(srgb)t.colorSpace=T.SRGBColorSpace;if(rep)t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=aniso;t.needsUpdate=true;return t})}return new Promise((ok,no)=>pic('a/t/'+n+'.webp?v='+__V__).then(u=>tl.load(u,t=>{if(__BIN__)URL.revokeObjectURL(u);if(srgb)t.colorSpace=T.SRGBColorSpace;if(rep)t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=aniso;t.flipY=flip;t.needsUpdate=true;ok(t)},undefined,no),no))}
 export async function pbr(n){const [d,o,a]=await Promise.all([tex(n+'_diff',{srgb:true}),tex(n+'_nor'),tex(n+'_arm')]);return {d,n:o,a}}
 export async function img(n){const i=new Image();/* decode() can be put off for half a minute while the page is not in front, so never wait for it once the file is here */const here=new Promise((ok,no)=>{i.onload=ok;i.onerror=()=>no(new Error('picture '+n))});pic('a/t/'+n+'.webp?v='+__V__).then(u=>i.src=u,i.onerror);await here;await Promise.race([i.decode().catch(()=>{}),new Promise(r=>setTimeout(r,250))]);return i}
 // slice a vertical strip into a texture array
-export async function arrayTex(name,layers,srgb,rep){const i=await img(name),w=i.width,h=i.height/layers;const c=document.createElement('canvas');c.width=w;c.height=i.height;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(i,0,0);const src=x.getImageData(0,0,w,i.height).data,d=new Uint8Array(w*h*4*layers);
-  for(let l=0;l<layers;l++)for(let y=0;y<h;y++)d.set(src.subarray((l*h+h-1-y)*w*4,(l*h+h-y)*w*4),(l*h+y)*w*4);
+// asked for early, when the race is started, and picked up when the building work gets there
+const early=new Map();export function strip(name,layers){if(!early.has(name))early.set(name,offload('strip',{u:new URL(file('t/'+name+'.webp'),document.baseURI).href,layers},async()=>{const i=await img(name),w=i.width,h=i.height/layers;const c=document.createElement('canvas');c.width=w;c.height=i.height;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(i,0,0);const src=x.getImageData(0,0,w,i.height).data,d=new Uint8Array(w*h*4*layers);
+  for(let l=0;l<layers;l++)for(let y=0;y<h;y++)d.set(src.subarray((l*h+h-1-y)*w*4,(l*h+h-y)*w*4),(l*h+y)*w*4);return {d,w,h}}));return early.get(name)}
+export async function arrayTex(name,layers,srgb,rep){const {d,w,h}=await strip(name,layers);early.delete(name);
   const t=new T.DataArrayTexture(d,w,h,layers);t.format=T.RGBAFormat;t.colorSpace=srgb?T.SRGBColorSpace:'';t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.wrapS=t.wrapT=rep?T.RepeatWrapping:T.MirroredRepeatWrapping;t.generateMipmaps=true;t.anisotropy=ANISO;t.needsUpdate=true;return t}
 export function sky(t,o){const m=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{t:{value:t},rot:{value:o.rot},M:{value:o.M},gain:{value:new T.Color(...o.gain)},...G},vertexShader:'varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.);gl_Position=p.xyww;}',
   fragmentShader:`varying vec3 d;uniform sampler2D t;uniform float rot,M,uFogD,uNight,uTime;

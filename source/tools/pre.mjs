@@ -1,0 +1,7 @@
+// Records which files each track opens and writes src/pre.js, so the menu can fetch them ahead. Run after adding files: serve the repository root, then `node tools/pre.mjs http://localhost:PORT/`, then build again.
+import {chromium} from 'playwright-core';import fs from 'fs';
+const b=await chromium.launch({executablePath:process.env.CHROME||'/opt/pw-browsers/chromium',args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']}),out={};
+for(const t of ['ama','tlv','lax','tyo']){const p=await (await b.newContext({viewport:{width:480,height:270}})).newPage();p.setDefaultTimeout(280000);const got=new Set();p.on('request',r=>{const m=r.url().match(/\/a\/(.*?)(\?|$)/);if(m)got.add(m[1].replace('.webp.bin','.webp'))});p.on('pageerror',e=>console.log('ERROR',e.message));
+  await p.goto(process.argv[2]);await p.waitForFunction('window.__v');await p.evaluate(t=>{__v.S.q=0;__v.R.warm=async()=>{};document.querySelectorAll('#tracks button')[['ama','tlv','lax','tyo'].indexOf(t)].click();document.querySelector('#go').click()},t);await p.waitForFunction("__v.mode==='race'");await p.waitForTimeout(1500);
+  out[t]=[...got].filter(f=>!/^(ui|cars)\/|^m\/(cab_|cockpit)|studio/.test(f)).sort((a,b)=>(/^city/.test(b)-/^city/.test(a)));console.log(t,out[t].length);await p.context().close()}
+fs.writeFileSync(new URL('../src/pre.js',import.meta.url),'// Written by tools/pre.mjs: what each track opens.\nexport const PRE='+JSON.stringify(out)+';\n');await b.close();
