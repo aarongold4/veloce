@@ -44,3 +44,11 @@ body.driver #dmg:not([hidden]){display:block;right:28px;bottom:28px}@media(point
 #tags{position:absolute;inset:0;overflow:hidden}#tags b{position:absolute;left:0;top:0;font-weight:700;font-size:19px;white-space:nowrap;padding:1px 8px;background:#0c0e12a8;border-radius:3px;will-change:transform}#stand{padding:0;position:absolute;left:28px;top:128px;font-weight:700;font-size:20px;line-height:1.35}#stand .me{color:#ffb08f}#wait{position:absolute;left:0;right:0;top:24%;text-align:center;font:italic 800 clamp(26px,4vw,44px)/1.1 'Barlow Condensed'}#wait[hidden]{display:none}#rnote{min-height:26px}
 @media(max-width:820px){#nlob{grid-template-columns:minmax(0,1fr)}#stand{left:auto;right:28px;top:118px;font-size:17px;text-align:right}}
 @media(max-height:640px) and (min-width:821px){#nbox{gap:10px;padding-top:18px}#nlob{gap:12px 40px}}
+
+/* the open race */
+:root{--t0:#ff5a4d;--t1:#5aa9ff}
+#nin{gap:16px}#nin .way{display:grid;gap:8px}#nin .way .pri{font-size:30px;padding:16px 24px}#nin h2{font:italic 800 30px/1 'Barlow Condensed'}#nin .two2{border-top:1px solid #ffffff2e;padding-top:20px}#nin p{font-size:18px}#nsee{margin-top:-10px;color:#c3c6cc!important}#nnote:empty{display:none}.frow{display:flex;gap:10px;flex-wrap:wrap}.frow .two{flex:1 1 220px}#nin .frow .sec{font-size:19px;padding:11px 18px}#nin .frow input{font-size:19px;padding:9px 12px}
+#tags b[data-t="0"]{border-bottom:3px solid var(--t0)}#tags b[data-t="1"]{border-bottom:3px solid var(--t1)}#tags b.ai{width:14px;height:7px;padding:0;background:none}
+#stand.team{top:122px}#stand .sc{display:flex;gap:14px;font:italic 800 25px/1.25 'Barlow Condensed'}#stand [data-t="0"],#rteams [data-t="0"]{color:var(--t0)}#stand [data-t="1"],#rteams [data-t="1"]{color:var(--t1)}#stand .me{text-decoration:underline;text-underline-offset:4px}#stand.team li.me{color:#fff}
+#rteams{display:flex;gap:28px;font:italic 800 44px/1 'Barlow Condensed'}#rteams[hidden]{display:none}.side{font-style:normal;font-size:.8em;font-weight:700;padding:1px 7px;border-radius:3px;margin-right:9px;color:#0b0c10}.side[data-t="0"]{background:var(--t0)}.side[data-t="1"]{background:var(--t1)}
+@media(max-height:760px){#nbox{padding-top:20px;padding-bottom:20px;gap:12px}#nin{gap:12px}#net h1{font-size:52px}}

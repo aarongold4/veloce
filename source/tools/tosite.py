@@ -27,7 +27,7 @@ c=open(f'{R}/credits.html').read();assert './"' in c;open(f'{T}/credits.html','w
 shutil.copy(f'{S}/site/utsusemi/.htaccess',D)
 # the meeting point for races with friends sits beside the page, outside the version folder, and its answers are never stored
 shutil.copy(f'{R}/net.php',D);open(f'{D}/.htaccess','a').write('<IfModule mod_headers.c>\n<FilesMatch "\\.php$">\nHeader set Cache-Control "no-store"\n</FilesMatch>\n</IfModule>\n')
-t='Veloce | Free 3D Car Racing Game, No Download';d='A free 3D racing game in your browser. Race seven supercars through Amalfi, Tel Aviv, Los Angeles and Tokyo against seven rivals, or online with friends. No download.'
+t='Veloce | Free 3D Car Racing Game, No Download';d='A free 3D racing game in your browser. Race seven supercars through Amalfi, Tel Aviv, Los Angeles and Tokyo against seven rivals, or online in teams. No download.'
 h=open(f'{B}/index.html').read()
 h=re.sub(r'<title>.*?</title>',f'<title>{t}</title><base href="/veloce/{V}/">',h,count=1)
 h=re.sub(r'<meta name="description" content="[^"]*">',f'<meta name="description" content="{d}"><link rel="canonical" href="https://cardandarcadegames.com/veloce/"><meta property="og:type" content="website"><meta property="og:title" content="Veloce"><meta property="og:description" content="{d}"><meta property="og:url" content="https://cardandarcadegames.com/veloce/"><meta property="og:image" content="https://cardandarcadegames.com/veloce/share.jpg"><meta name="twitter:card" content="summary_large_image">',h,count=1)
