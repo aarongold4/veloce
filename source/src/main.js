@@ -85,7 +85,7 @@ function along(dt){const r=ride,T0=W.track;r.step(dt);Object.assign(P,{x:r.x,z:r
   if(r.done||N.take==null)return;if(go&&!r.q)return;if(go)rideT-=dt;if(!go||rideT<=0){part=go;ride=null;M.take();$('#wait').hidden=true;lastIn=performance.now();netUI();if(go)toast('You are driving')}}
 // the wheel of a car changes hands, and the car itself changes with it when a player brings their own
 function onSeat(e){if(!N||!W||e.id===N.me)return;if(ride&&ride.e===e)return;const i=rivals.findIndex(r=>r.e.n===e.n);if(i<0)return;let r=rivals[i];const self=e.ai&&(N.host||orphan);
-  if(self!==(r instanceof Rival)){const q=self?toRival(r):toRemote(r);q.car=r.car;q.e=e;q.done=r.done;rivals[i]=r=q}r.tag?.remove();r.tag=null;tagFor(r);
+  r.tag?.remove();r.tag=null;if(self!==(r instanceof Rival)){const q=self?toRival(r):toRemote(r);q.car=r.car;q.e=e;q.done=r.done;rivals[i]=r=q}tagFor(r);
   if(!e.ai){const N0=N,key=e.car+JSON.stringify(e.spec);if(r.look0!==key){r.look0=key;makeCar(e.car,e.spec,1).then(m=>{const r=rivals.find(r=>r.e===e);if(N!==N0||!r||e.ai&&!e.spec)return;m.group.rotation.order='YXZ';W.scene.remove(r.car.group);W.cars=W.cars.filter(c=>c!==r.car);W.scene.add(m.group);W.cars.push(m);r.car=m;if(r instanceof Remote)r.spec=perf(e.car)}).catch(x=>console.warn(x))}}}
 const toRival=r=>{const q=driver(r.e),L=W.track.len,d=r.dist;q.place(((d%L)+L)%L,r.l||0);q.dist=d;q.u=Math.max(0,r.u);q.dmg=r.dmg;q.spin=r.spin;return q};
 const toRemote=r=>{const q=new Remote(W.track,perf(r.e.car),M.now);Object.assign(q,{x:r.x,z:r.z,yaw:r.yaw,vx:r.vx,vz:r.vz,u:r.u,w:r.w||0,dmg:r.dmg,spin:r.spin,dist:r.dist,i:-1});q.q={t:M.now(),x:r.x,z:r.z,yaw:r.yaw,vx:r.vx,vz:r.vz,w:r.w||0,dist:r.dist};q.look();return q};
